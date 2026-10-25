@@ -10,7 +10,10 @@
 <img src="docs/demo.gif" width="300" alt="Sample на Galaxy S25: диалог, popup, нижняя шторка и View-диалог над размытой лентой, затем прозрачная активити и оверлей в том же окне с цветом fallback">
 
 ```kotlin
-Dialog(onDismissRequest = ::dismiss) {
+Dialog(
+    onDismissRequest = ::dismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -28,7 +31,8 @@ Dialog(onDismissRequest = ::dismiss) {
 ## Зачем
 
 `Dialog` — отдельное окно, и `Modifier.blur()` внутри него не достаёт до активити под ним ([задача в
-трекере](https://issuetracker.google.com/issues/296272625)). Underlay размывает окно под ним:
+трекере](https://issuetracker.google.com/issues/296272625); Compose UI 1.13 добавляет
+`blurBehindRadius` — это тот же флаг для API 31+). Underlay размывает окно под ним:
 `FLAG_BLUR_BEHIND` на API 31+, размытый снимок в остальных случаях. В отличие от haze, ему не нужно
 помеченное Compose-дерево: под оверлеем могут быть View или чужой код, а сам оверлей может быть
 View-`Dialog` или `PopupWindow`.
@@ -104,7 +108,8 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 ## Ограничения
 
 - Вешайте модификатор один раз на окно, на композабл во всё окно: `SystemBlur` покрывает всё окно,
-  `Snapshot` — только композабл.
+  `Snapshot` — только композабл. Окно Compose-`Dialog` по умолчанию не на весь экран;
+  `DialogProperties` из сниппета выше делают его таким.
 - Снимок всегда делается с окна активити, даже под диалогом, открытым поверх другого диалога.
 - У прозрачной активити нет host-окна: без `SystemBlur` она рисует `fallback`. Оверлей внутри окна
   активити рисует его всегда; для него нужна библиотека размытия внутри окна.

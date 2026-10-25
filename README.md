@@ -10,7 +10,10 @@ Blurred backdrop for dialogs and overlays that live in **their own window**, dow
 <img src="docs/demo.gif" width="300" alt="The sample on a Galaxy S25: a dialog, a popup, a bottom sheet and a View dialog over a blurred feed, then a translucent activity and an in-window overlay drawing the fallback">
 
 ```kotlin
-Dialog(onDismissRequest = ::dismiss) {
+Dialog(
+    onDismissRequest = ::dismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -28,7 +31,8 @@ Dialog(onDismissRequest = ::dismiss) {
 ## Why
 
 A `Dialog` is a separate window, so `Modifier.blur()` inside it can't reach the activity behind
-([platform issue](https://issuetracker.google.com/issues/296272625)). Underlay blurs that window:
+([platform issue](https://issuetracker.google.com/issues/296272625); Compose UI 1.13 adds
+`blurBehindRadius`, which is the API 31+ flag below). Underlay blurs that window:
 `FLAG_BLUR_BEHIND` on API 31+, a blurred snapshot otherwise. Unlike haze, it needs no marked Compose
 subtree: the screen behind can be Views or code you don't own, and the overlay a View `Dialog` or a
 `PopupWindow`.
@@ -103,7 +107,8 @@ not a `decorView` or a `BottomSheetDialog` sheet.
 ## Limits
 
 - Apply the modifier once per window, to a composable that fills it: `SystemBlur` covers the whole
-  window, `Snapshot` only the composable.
+  window, `Snapshot` only the composable. A Compose `Dialog` window isn't full-screen by default;
+  the `DialogProperties` in the snippet above make it so.
 - The snapshot is always of the activity window, even under a dialog opened over another dialog.
 - A translucent activity has no host window: without `SystemBlur` it draws `fallback`. An overlay
   inside the activity window always does; use an in-window blur library there.

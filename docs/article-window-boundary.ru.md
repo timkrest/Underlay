@@ -30,10 +30,11 @@ In-window блюр работает со слоем: модификатор по
 
 ![Два окна, два дерева render node; модификатор упирается в край диалога](window-boundary.ru.svg)
 
-В Google про это знают, в трекере висит issue:
-[Support window blur in compose dialogs](https://issuetracker.google.com/issues/296272625).
+В Google [issue про это](https://issuetracker.google.com/issues/296272625) закрыли в августе
+2026-го: Compose UI 1.13, на момент написания в бете, добавляет `blurBehindRadius` в
+`DialogProperties` и `PopupProperties`. Это первый из двух вариантов ниже, с теми же ограничениями.
 
-Значит, чинить надо снаружи композиции. Вариантов два:
+Так или иначе, чинить надо снаружи композиции. Вариантов два:
 
 1. попросить систему заблюрить всё, что за окном, — `FLAG_BLUR_BEHIND`;
 2. снять содержимое чужого окна в bitmap и заблюрить его самому.
@@ -63,6 +64,12 @@ params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
 params.blurBehindRadius = radiusPx
 windowManager.updateViewLayout(rootView, params)
 ```
+
+В Compose окно диалога — `(LocalView.current.parent as DialogWindowProvider).window`; с 1.13 вместо
+этого `DialogProperties(blurBehindRadius = 16.dp)` и такой же `blurBehindRadius` у
+`PopupProperties`. Оба ставят флаг сами. Есть ещё `Window.setBackgroundBlurRadius()`, в 1.13 —
+`backgroundBlurRadius`: он блюрит только под фоном самого окна, для матовой карточки с резким
+экраном вокруг, а blur behind размывает весь экран. Underlay использует blur behind.
 
 Межоконный блюр может выключиться прямо на ходу. Энергосбережение гасит его целиком:
 `isCrossWindowBlurEnabled` становится `false`, и флаг перестаёт что-либо значить. Устройство то же,
@@ -110,7 +117,7 @@ IllegalArgumentException: Software rendering doesn't support hardware bitmaps
 ```
 
 как только на экране появляется хоть одна картинка, декодированная в hardware bitmap, а именно так
-по умолчанию делают Coil и Glide начиная с API 26. То есть на API 26+ он не спасёт: если
+по умолчанию делает Coil начиная с API 26. То есть на API 26+ он не спасёт: если
 `PixelCopy` отказал, `draw()` на экране с картинками отвалится следом. Зато на API 23–25 он
 работает, hardware bitmap там ещё нет.
 
@@ -161,7 +168,10 @@ implementation("com.timkrest:underlay:0.5.0")
 ```
 
 ```kotlin
-Dialog(onDismissRequest = ::dismiss) {
+Dialog(
+    onDismissRequest = ::dismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -267,10 +277,14 @@ View, прозрачная активити, обычный оверлей вн�
 
 `FLAG_BLUR_BEHIND` — флаг окна, поэтому `SystemBlur` блюрит всё, что за окном оверлея, а
 `Snapshot` — только то, что под композаблом. Повесьте модификатор на композабл во весь оверлей, и
-обе ступени нарисуют одно и то же.
+обе ступени нарисуют одно и то же. Окно Compose-`Dialog` по умолчанию не на весь экран;
+`DialogProperties` из сниппета выше делают его таким.
 
 Хост — всегда окно активити. Диалог поверх диалога снимет активити, а диалог между ними пропустит.
 У `SystemBlur` такого шва нет.
+
+Хост с `FLAG_SECURE` снимается только в оверлей, у которого флаг тоже стоит; иначе `Snapshot`
+уступает место `Fallback`. Compose-`Dialog` и `Popup` наследуют флаг по умолчанию.
 
 Kotlin Multiplatform я не планирую. Граница эта чисто андроидная. На iOS блюр за view — дело UIKit
 (`UIVisualEffectView`), а на десктопе нет ничего похожего на `FLAG_BLUR_BEHIND` и `PixelCopy`.
@@ -281,7 +295,7 @@ Kotlin Multiplatform я не планирую. Граница эта чисто 
 ## Чего мне не хватает
 
 Данных с чужих устройств. Ступень выбирается на телефоне пользователя, а у меня есть только S25
-Ultra, Redmi 9C и эмуляторы, на которых CI гоняет API 23, 26, 28, 31 и 34.
+Ultra, Redmi 9C и эмуляторы, на которых CI гоняет API 23, 26, 28, 31, 34 и 36.
 
 Если поставите, напишите: какой у вас `minSdk`, что вернул `mBlurEnabled` и что показал
 `onSourceChange`. Больше всего мне интересно, один ли One UI такой. Если межоконный блюр выключен и

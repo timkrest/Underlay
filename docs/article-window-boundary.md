@@ -29,10 +29,11 @@ overlay that isn't a subcomposition of it, there's nothing to mark and the bound
 
 ![Two windows, two render node trees; a modifier stops at the dialog's edge](window-boundary.svg)
 
-Google knows about it, there's an open issue:
-[Support window blur in compose dialogs](https://issuetracker.google.com/issues/296272625).
+Google closed [the issue for this](https://issuetracker.google.com/issues/296272625) in August 2026:
+Compose UI 1.13, in beta as I write this, adds `blurBehindRadius` to `DialogProperties` and
+`PopupProperties`. That's the first of the two options below, with the same limits.
 
-So the fix has to live outside the composition. There are two options:
+Either way the fix lives outside the composition. There are two options:
 
 1. Ask the system to blur whatever is behind the window. That's `FLAG_BLUR_BEHIND`.
 2. Capture the other window's content into a bitmap and blur it yourself.
@@ -62,6 +63,13 @@ params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
 params.blurBehindRadius = radiusPx
 windowManager.updateViewLayout(rootView, params)
 ```
+
+In Compose the dialog's window is `(LocalView.current.parent as DialogWindowProvider).window`; from
+1.13 it's `DialogProperties(blurBehindRadius = 16.dp)`, and the same `blurBehindRadius` on
+`PopupProperties`. Both set the flag for you. There's also `Window.setBackgroundBlurRadius()`,
+`backgroundBlurRadius` in 1.13: it blurs only under the window's own background, for a frosted
+card with a sharp screen around it, while blur behind softens the whole screen. Underlay uses blur
+behind.
 
 Cross-window blur can switch off while your app is running. Battery saver kills it:
 `isCrossWindowBlurEnabled` turns `false` and the flag stops meaning anything. The device is the
@@ -108,8 +116,8 @@ Below API 26 all that's left is `decorView.draw(canvas)` into a software canvas,
 IllegalArgumentException: Software rendering doesn't support hardware bitmaps
 ```
 
-as soon as there's a single image on screen decoded into a hardware bitmap, which is what Coil and
-Glide do by default from API 26 on. So on API 26+ it won't save you: if `PixelCopy` failed, `draw()`
+as soon as there's a single image on screen decoded into a hardware bitmap, which is what Coil does
+by default from API 26 on. So on API 26+ it won't save you: if `PixelCopy` failed, `draw()`
 on a screen with images fails right after it. It does work on API 23–25, where hardware bitmaps
 don't exist yet.
 
@@ -162,7 +170,10 @@ implementation("com.timkrest:underlay:0.5.0")
 ```
 
 ```kotlin
-Dialog(onDismissRequest = ::dismiss) {
+Dialog(
+    onDismissRequest = ::dismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -273,10 +284,14 @@ by default.
 
 `FLAG_BLUR_BEHIND` is a window flag, so `SystemBlur` blurs everything behind the overlay window,
 while `Snapshot` only blurs what's behind the composable. Put the modifier on a composable that
-fills the overlay window and both steps draw the same picture.
+fills the overlay window and both steps draw the same picture. A Compose `Dialog` window isn't
+full-screen by default; the `DialogProperties` in the snippet above make it so.
 
 The host is always the activity window. For a dialog opened over another dialog, the snapshot
 captures the activity and skips the dialog in between. `SystemBlur` doesn't have that seam.
+
+A `FLAG_SECURE` host is captured only into an overlay window that is secure too; otherwise
+`Snapshot` gives way to `Fallback`. Compose `Dialog` and `Popup` inherit the flag by default.
 
 I'm not planning Kotlin Multiplatform. The boundary is an Android thing. On iOS blur behind a view
 is UIKit's job (`UIVisualEffectView`), and desktop has nothing like `FLAG_BLUR_BEHIND` or
@@ -287,7 +302,7 @@ Until 1.0 the public API may change, and the changelog will say what to write in
 ## What I'm missing
 
 Data from other people's devices. The step gets chosen on the user's phone, and all I have is the
-S25 Ultra, the Redmi 9C and the emulators CI runs on API 23, 26, 28, 31 and 34.
+S25 Ultra, the Redmi 9C and the emulators CI runs on API 23, 26, 28, 31, 34 and 36.
 
 If you install it, tell me: what's your `minSdk`, what did `mBlurEnabled` say, and what did
 `onSourceChange` report? Most of all I want to know whether One UI is alone in this. If cross-window
