@@ -164,7 +164,7 @@ Box-проходы идут по премультиплицированным к
 Всё вышеописанное я собрал в библиотеку.
 
 ```kotlin
-implementation("com.timkrest:underlay:0.7.0")
+implementation("com.timkrest:underlay:0.8.0")
 ```
 
 ```kotlin
