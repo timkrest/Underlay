@@ -17,6 +17,7 @@ internal class UnderlayBackdrop(
 
     private var rung: Rung? = null
     private var radius = BlurRadius.None
+    private var area: BlurArea = BlurArea.BehindWindow
     private var isLive = false
     private var isReleased = false
 
@@ -32,9 +33,17 @@ internal class UnderlayBackdrop(
             else -> snapshot.source
         }
 
-    fun start(radius: BlurRadius, isLive: Boolean) {
+    fun start(radius: BlurRadius, isLive: Boolean, area: BlurArea) {
         this.radius = radius
         this.isLive = isLive
+        this.area = area
+        climbLadder()
+    }
+
+    fun setArea(area: BlurArea) {
+        if (area == this.area) return
+
+        this.area = area
         climbLadder()
     }
 
@@ -76,7 +85,7 @@ internal class UnderlayBackdrop(
     private fun climbLadder() {
         if (isReleased) return
 
-        val reached = if (systemBlur?.request(radius.windowPx) == true) Rung.SystemBlur else Rung.Snapshot
+        val reached = if (systemBlur?.request(radius.windowPx, area) == true) Rung.SystemBlur else Rung.Snapshot
         if (reached == rung) return
 
         rung = reached

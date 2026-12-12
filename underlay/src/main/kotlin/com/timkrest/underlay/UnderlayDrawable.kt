@@ -9,6 +9,8 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import androidx.annotation.ColorInt
+import androidx.compose.ui.unit.IntSize
+import com.timkrest.underlay.blur.OPAQUE
 
 internal class UnderlayDrawable(
     private val previousBackground: Drawable?,
@@ -39,8 +41,24 @@ internal class UnderlayDrawable(
             invalidateSelf()
         }
 
+    var cornerRadius: Float? = null
+        set(value) {
+            field = value
+            clip = clipOf(bounds)
+            invalidateSelf()
+        }
+
+    var noise: Float = 0f
+        set(value) {
+            field = value
+            invalidateSelf()
+        }
+
+    var clip: UnderlayClip? = null
+        private set
+
     override fun draw(canvas: Canvas) {
-        painter.draw(canvas, bounds, controller, tintColor, fallbackColor, drawableAlpha)
+        painter.draw(canvas, bounds, controller, tintColor, fallbackColor, clip?.path, noise, drawableAlpha)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -57,6 +75,13 @@ internal class UnderlayDrawable(
 
     override fun onBoundsChange(bounds: Rect) {
         previousBackground?.bounds = bounds
+        clip = clipOf(bounds)
+    }
+
+    private fun clipOf(bounds: Rect): UnderlayClip? {
+        val cornerRadius = cornerRadius ?: return null
+
+        return UnderlayClip.roundRect(bounds.left, bounds.top, IntSize(bounds.width(), bounds.height()), cornerRadius)
     }
 
     override fun getOutline(outline: Outline) {

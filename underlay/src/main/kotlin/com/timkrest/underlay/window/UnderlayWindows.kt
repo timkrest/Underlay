@@ -7,7 +7,6 @@ import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.content.res.use
 
 internal class UnderlayWindows(val overlay: OverlayWindow?, val host: Window?) {
 
@@ -35,10 +34,6 @@ internal class UnderlayWindows(val overlay: OverlayWindow?, val host: Window?) {
             return UnderlayWindows(overlay = overlay, host = activityWindow)
         }
 
-        private fun Window.isOverlay(): Boolean =
-            isFloating ||
-                context.theme
-                    .obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
-                    .use { it.getBoolean(0, false) }
+        private fun Window.isOverlay(): Boolean = isFloating || isTranslucent
     }
 }

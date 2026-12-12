@@ -7,6 +7,16 @@ version.
 
 ## [Unreleased]
 
+### Added
+
+- `shape` on `Modifier.blurredUnderlay` and `cornerRadius` on `ViewUnderlay`: the underlay covers
+  only that shape, whatever the source. `SystemBlur` blurs under the shape through the window
+  background when the underlay fills a translucent window and the shape is a rectangle or a rounded
+  rectangle with four equal corners; any other shaped underlay uses `Snapshot`, as does a
+  `cornerRadius` in a View `Dialog` or `PopupWindow`.
+- `noise` on `Modifier.blurredUnderlay` and `ViewUnderlay`: grain over the backdrop and under the
+  tint, from 0, none, to 1.
+
 ## [0.5.0] - 2026-10-11
 
 ### Added

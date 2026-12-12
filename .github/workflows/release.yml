@@ -38,8 +38,7 @@ jobs:
         with:
           validate-wrappers: true
 
-      # Untrusted input: pass it through env and match the whole value, not line by line.
-      - name: Resolve version
+      - name: Resolve the version from untrusted input
         id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -88,7 +87,6 @@ jobs:
           VERSION: ${{ steps.version.outputs.name }}
         run: .github/scripts/check-api-compatibility.sh "$VERSION"
 
-      # publishToMavenCentral stops at staging.
       - name: Publish
         env:
           ORG_GRADLE_PROJECT_VERSION_NAME: ${{ steps.version.outputs.name }}

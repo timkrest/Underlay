@@ -47,18 +47,18 @@ class SnapshotRefreshTest {
     private var hostOnScreen: Offset? = null
 
     @Test
-    fun aRefreshUnderAPopupBringsTheHostWindowBackFresh() = assertARefreshBringsTheHostWindowBack(inPopup)
+    fun aRefreshUnderAPopupRecapturesTheHost() = assertARefreshRecapturesTheHost(inPopup)
 
     @Test
-    fun aRefreshUnderADialogBringsTheHostWindowBackFresh() = assertARefreshBringsTheHostWindowBack(inUndimmedDialog)
+    fun aRefreshUnderADialogRecapturesTheHost() = assertARefreshRecapturesTheHost(inUndimmedDialog)
 
     @Test
-    fun aLiveSnapshotUnderAPopupFollowsTheHostWithoutARefresh() = assertALiveSnapshotFollowsTheHost(inPopup)
+    fun aLiveSnapshotUnderAPopupFollowsTheHost() = assertALiveSnapshotFollowsTheHost(inPopup)
 
     @Test
-    fun aLiveSnapshotUnderADialogFollowsTheHostWithoutARefresh() = assertALiveSnapshotFollowsTheHost(inUndimmedDialog)
+    fun aLiveSnapshotUnderADialogFollowsTheHost() = assertALiveSnapshotFollowsTheHost(inUndimmedDialog)
 
-    private fun assertARefreshBringsTheHostWindowBack(overlay: Overlay) {
+    private fun assertARefreshRecapturesTheHost(overlay: Overlay) {
         systemBlur.switchOff()
         showHostAndOverlay(overlay, liveSnapshot = false)
         awaitHostOf(Color.Red)

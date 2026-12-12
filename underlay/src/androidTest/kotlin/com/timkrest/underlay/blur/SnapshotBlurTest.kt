@@ -23,7 +23,7 @@ class SnapshotBlurTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun theSeamBetweenTwoHalvesComesOutMixed() {
+    fun theSeamBetweenTwoHalvesBlends() {
         lateinit var graphicsContext: GraphicsContext
         compose.setContent { graphicsContext = LocalGraphicsContext.current }
         compose.waitForIdle()

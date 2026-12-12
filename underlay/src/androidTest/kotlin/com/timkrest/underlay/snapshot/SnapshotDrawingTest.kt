@@ -12,8 +12,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.timkrest.underlay.OPAQUE
 import com.timkrest.underlay.UnderlayPainter
+import com.timkrest.underlay.blur.OPAQUE
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +24,7 @@ import kotlin.test.assertNotNull
 class SnapshotDrawingTest {
 
     @Test
-    fun aSoftwareCanvasStillShowsAGpuSnapshot() {
+    fun aSoftwareCanvasShowsAGpuSnapshot() {
         assumeTrue("hardware bitmaps arrive in API 26", Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
         val snapshot = createBitmap(SNAPSHOT_PX, SNAPSHOT_PX).apply { eraseColor(SNAPSHOT_COLOR) }
         val onGpu = assertNotNull(snapshot.copy(Bitmap.Config.HARDWARE, false), "no hardware bitmap")

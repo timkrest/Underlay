@@ -4,6 +4,7 @@ package com.timkrest.underlay
 
 import android.app.Dialog
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.SystemClock
@@ -72,7 +73,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun withoutSystemBlurAViewDialogDrawsTheHostBehindIt() {
+    fun withoutSystemBlurAViewDialogDrawsTheHost() {
         systemBlur.switchOff()
 
         val content = showInDialog()
@@ -84,7 +85,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun aSecureHostIsNotShownInAnOverlayThatIsNot() {
+    fun aSecureHostStaysOutOfAnInsecureOverlay() {
         systemBlur.switchOff()
         compose.runOnUiThread { compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
 
@@ -97,7 +98,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun aHostThatTurnsSecureTakesTheSnapshotAway() {
+    fun aHostTurningSecureDropsTheSnapshot() {
         systemBlur.switchOff()
         showInDialog()
         compose.awaitOrFail({ "no snapshot to take away, reported $reported" }) {
@@ -127,7 +128,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun theUnderlayKeepsTheMinimumSizeOfThePreviousBackground() {
+    fun theUnderlayKeepsTheOldBackgroundSize() {
         val view = compose.runOnUiThread {
             View(compose.activity).apply {
                 background = GradientDrawable().apply { setSize(MINIMUM_WIDTH_PX, MINIMUM_HEIGHT_PX) }
@@ -141,7 +142,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun removingTheUnderlayGivesTheWindowItsOwnBlurBack() {
+    fun removingRestoresTheWindowBlur() {
         assumeTrue("the emulator has no cross-window blur", isCrossWindowBlurEnabled())
         var window: Window? = null
         showInDialog(configureWindow = { dialogWindow ->
@@ -163,7 +164,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun aViewThatLeavesTheWindowAndComesBackGetsItsBackdropBack() {
+    fun aReattachedViewGetsItsBackdropBack() {
         val content = showInDialog()
         awaitBackdrop()
         val parent = content.parent as ViewGroup
@@ -177,7 +178,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun installingAgainReplacesTheUnderlayAndKeepsTheOriginalBackground() {
+    fun aSecondCallReplacesTheUnderlay() {
         val previous = ColorDrawable(Color.Blue.toArgb())
         val content = showInDialog(background = previous)
         awaitBackdrop()
@@ -194,7 +195,7 @@ class ViewUnderlayTest {
     }
 
     @Test
-    fun removingWhileTheFirstCaptureRunsStopsTheReports() {
+    fun removingDuringTheFirstCaptureStopsReports() {
         systemBlur.switchOff()
         val previous = ColorDrawable(Color.Blue.toArgb())
         val content = showInDialog(background = previous, configureContent = { view -> view.doOnAttach { underlay.remove() } })
@@ -218,6 +219,32 @@ class ViewUnderlayTest {
         }
     }
 
+    @Test
+    fun aRoundedViewDialogUsesTheSnapshot() {
+        assumeTrue("the emulator has no cross-window blur", isCrossWindowBlurEnabled())
+        var window: Window? = null
+        var previous: Drawable? = null
+        showInDialog(
+            theme = android.R.style.Theme_Material_Panel,
+            configureWindow = { dialogWindow ->
+                window = dialogWindow
+                previous = dialogWindow.decorView.background
+            },
+            configureContent = { underlay.cornerRadius = CORNER_PX },
+        )
+
+        compose.awaitOrFail({ "no snapshot under the rounded view, reported $reported" }) {
+            reported.lastOrNull() == UnderlaySource.Snapshot
+        }
+
+        assertFalse(UnderlaySource.SystemBlur in reported, "a View dialog's window is out of reach")
+        compose.runOnUiThread {
+            val attached = checkNotNull(window)
+            assertSame(previous, attached.decorView.background)
+            assertEquals(0, attached.attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        }
+    }
+
     private fun awaitBackdrop() {
         compose.awaitOrFail({ "no backdrop under the view, reported $reported" }) {
             reported.lastOrNull()?.isBackdrop() == true
@@ -227,6 +254,7 @@ class ViewUnderlayTest {
 
     private fun showInDialog(
         background: ColorDrawable? = null,
+        theme: Int = 0,
         configureWindow: (Window) -> Unit = {},
         configureContent: (View) -> Unit = {},
     ): View {
@@ -239,7 +267,7 @@ class ViewUnderlayTest {
                 setBackgroundColor(BEHIND_THE_BACKDROP.toArgb())
                 addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             }
-            val dialog = Dialog(compose.activity).apply {
+            val dialog = Dialog(compose.activity, theme).apply {
                 setContentView(frame, ViewGroup.LayoutParams(CONTENT_PX, CONTENT_PX))
                 window?.setDimAmount(0f)
                 window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
@@ -293,5 +321,6 @@ class ViewUnderlayTest {
         const val MINIMUM_HEIGHT_PX = 80
         const val OWN_BLUR_RADIUS_PX = 19
         const val SETTLE_MILLIS = 500L
+        const val CORNER_PX = 32f
     }
 }

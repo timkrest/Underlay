@@ -34,19 +34,19 @@ class OverlayWindowTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Before
-    fun theFlagHasToExist() {
+    fun needsApi31() {
         assumeTrue("FLAG_BLUR_BEHIND arrives in API 31", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
     }
 
     @Test
-    fun aDialogTakesTheFlagOnItsOwnWindow() {
+    fun aDialogSetsTheFlagOnItsWindow() {
         val window = compose.showDialogWindow()
 
         assertBlurBehindTravels(OverlayWindow.OfWindow(window)) { window.attributes }
     }
 
     @Test
-    fun aPopupTakesTheFlagThroughTheWindowManager() {
+    fun aPopupSetsTheFlagThroughTheWindowManager() {
         var popupRootView: View? = null
         compose.setContent {
             Popup {
@@ -64,7 +64,7 @@ class OverlayWindowTest {
     }
 
     @Test
-    fun aRootViewOutsideTheWindowManagerRefusesTheFlagAndKeepsNone() {
+    fun aDetachedRootViewRefusesTheFlag() {
         val windowManager = assertNotNull(compose.activity.getSystemService<WindowManager>(), "no window manager")
         val detached = View(compose.activity).apply { layoutParams = WindowManager.LayoutParams() }
         val overlay = OverlayWindow.OfRootView(detached, windowManager)

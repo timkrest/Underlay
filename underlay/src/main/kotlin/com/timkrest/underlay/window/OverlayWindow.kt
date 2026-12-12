@@ -7,6 +7,7 @@ import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
+import androidx.core.content.res.use
 
 internal data class BlurBehind(val isOn: Boolean, val radiusPx: Int) {
 
@@ -27,7 +28,7 @@ internal sealed interface OverlayWindow {
     @RequiresApi(Build.VERSION_CODES.S)
     fun setBlurBehind(blurBehind: BlurBehind): Boolean
 
-    data class OfWindow(private val window: Window) : OverlayWindow {
+    data class OfWindow(val window: Window) : OverlayWindow {
 
         override val isSecure: Boolean get() = window.isSecure
 
@@ -68,6 +69,11 @@ internal sealed interface OverlayWindow {
 }
 
 internal val Window.isSecure: Boolean get() = attributes.isSecure
+
+internal val Window.isTranslucent: Boolean
+    get() = context.theme
+        .obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
+        .use { it.getBoolean(0, false) }
 
 private val WindowManager.LayoutParams.isSecure: Boolean
     get() = flags and WindowManager.LayoutParams.FLAG_SECURE != 0

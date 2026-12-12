@@ -29,6 +29,8 @@ The sample app: `./gradlew :sample:installDebug`.
 ## Pull requests
 
 - Run `./gradlew build`.
+- Write no comments and no KDoc: names, types and test names carry the meaning. What a caller has
+  to know goes into both READMEs.
 - New files under `src/` start with the SPDX header the others carry
   (`.github/scripts/check-license-headers.sh`).
 - After changing a public declaration, run `./gradlew apiDump` on its own and commit the `.api`

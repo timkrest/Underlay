@@ -25,7 +25,7 @@ class HostSnapshotTest {
     private val reports = mutableListOf<UnderlaySource>()
 
     @Test
-    fun `nothing is drawn but the tint until the first capture is blurred`() = withSnapshot { snapshot ->
+    fun `only the tint shows before the first blur`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         assertEquals(UnderlaySource.Pending, snapshot.source)
 
@@ -38,7 +38,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a first capture that fails falls back, and a later one recovers`() = withSnapshot { snapshot ->
+    fun `a failed first capture falls back until one succeeds`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         host.fail()
 
@@ -63,7 +63,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a capture asked for while one is in flight waits for it and runs once`() = withSnapshot { snapshot ->
+    fun `captures asked during one run once after it`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         repeat(3) { snapshot.captureWhenIdle(SIGMA) }
         assertEquals(1, host.requests.size, "one capture in flight at a time")
@@ -76,7 +76,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a capture asked for while a failing one is in flight still runs`() = withSnapshot { snapshot ->
+    fun `a capture asked during a failing one still runs`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         snapshot.captureWhenIdle(SIGMA)
 
@@ -98,7 +98,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a new radius reblurs the pixels already captured`() = withSnapshot { snapshot ->
+    fun `a new radius reblurs the last capture`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         val captured = host.landNext()
 
@@ -111,7 +111,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a radius changed during a blur is caught up with once that blur lands`() = withSnapshot { snapshot ->
+    fun `a radius changed mid-blur applies after it`() = withSnapshot { snapshot ->
         blur.isSuspending = true
         snapshot.capture(SIGMA)
         host.landNext()
@@ -126,7 +126,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a capture asked for during a reblur runs after it`() = withSnapshot { snapshot ->
+    fun `a capture asked during a reblur runs after it`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         host.landNext()
         blur.isSuspending = true
@@ -139,7 +139,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `without a radius the capture itself is drawn`() = withSnapshot { snapshot ->
+    fun `no radius draws the capture as is`() = withSnapshot { snapshot ->
         snapshot.capture(sigma = 0f)
         val captured = host.landNext()
 
@@ -148,7 +148,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a blur that runs out of memory falls back, then keeps what is on screen`() = withSnapshot { snapshot ->
+    fun `out of memory falls back or keeps the snapshot`() = withSnapshot { snapshot ->
         blur.runsOutOfMemory = true
         snapshot.capture(SIGMA)
         host.landNext()
@@ -166,7 +166,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a discarded snapshot forgets its failure and starts over`() = withSnapshot { snapshot ->
+    fun `discard forgets a failure`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         host.fail()
         snapshot.captureWhenIdle(SIGMA)

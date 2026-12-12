@@ -53,8 +53,7 @@ jobs:
       - name: Android Lint
         run: ./gradlew :underlay:lintRelease :sample:lintDebug
 
-      # D8 and R8 only warn about unreadable Kotlin metadata.
-      - name: Assemble
+      - name: Assemble, failing on unreadable Kotlin metadata
         run: |
           set -o pipefail
           ./gradlew :underlay:assembleRelease :sample:assembleDebug :sample:assembleRelease 2>&1 | tee assemble.log
@@ -72,7 +71,6 @@ jobs:
             **/build/reports/**
           retention-days: 7
 
-  # One level per capture path (decorView.draw, PixelCopy, FLAG_BLUR_BEHIND) plus the newest.
   instrumentation:
     runs-on: ubuntu-latest
     timeout-minutes: 60

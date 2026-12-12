@@ -11,20 +11,20 @@ import kotlin.test.assertTrue
 class BoxBlurTest {
 
     @Test
-    fun `a sigma no box can approximate rounds to no blur`() {
+    fun `a tiny sigma means no blur`() {
         assertEquals(0, boxBlurRadiusForSigma(0f))
         assertEquals(0, boxBlurRadiusForSigma(0.5f))
     }
 
     @Test
-    fun `the radius lands on the nearest sigma three box passes can produce`() {
+    fun `the box radius gives the nearest sigma`() {
         assertEquals(1, boxBlurRadiusForSigma(0.8f), "flooring the sigma would give no blur")
         assertEquals(3, boxBlurRadiusForSigma(3.7f), "rounding the sigma would overshoot")
         assertEquals(12, boxBlurRadiusForSigma(12f))
     }
 
     @Test
-    fun `a uniform image survives the blur unchanged`() {
+    fun `a uniform image stays the same`() {
         val pixels = IntArray(16 * 16) { argb(255, 30, 60, 90) }
         val original = pixels.copyOf()
 
@@ -34,7 +34,7 @@ class BoxBlurTest {
     }
 
     @Test
-    fun `a single bright pixel spreads into its neighbours`() {
+    fun `a bright pixel spreads to its neighbours`() {
         val size = 9
         val center = size / 2 * size + size / 2
         val pixels = IntArray(size * size) { if (it == center) WHITE else BLACK }
@@ -80,7 +80,7 @@ class BoxBlurTest {
     }
 
     @Test
-    fun `the blur keeps the brightness it was given`() {
+    fun `the blur keeps the brightness`() {
         val size = 32
         val pixels = IntArray(size * size) { index -> argb(255, index % 256, index * 7 % 256, index * 13 % 256) }
         val before = pixels.sumOf { red(it) }
@@ -102,7 +102,7 @@ class BoxBlurTest {
     }
 
     @Test(timeout = 5_000)
-    fun `a radius wider than the image is clamped to it`() {
+    fun `a radius wider than the image is clamped`() {
         val pixels = IntArray(4 * 3) { WHITE }
 
         blurPixels(pixels, width = 4, height = 3, radius = Int.MAX_VALUE)

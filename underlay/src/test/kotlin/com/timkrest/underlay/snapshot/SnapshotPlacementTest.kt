@@ -13,7 +13,7 @@ import kotlin.test.assertNull
 class SnapshotPlacementTest {
 
     @Test
-    fun `a composable filling the host window maps onto the whole snapshot`() {
+    fun `a full-window composable covers the whole snapshot`() {
         val placement = placementIn(hostWidth = 400, hostHeight = 800, origin = IntOffset.Zero, size = IntSize(400, 800))
 
         assertEquals(IntRect(IntOffset.Zero, IntSize(width = 100, height = 200)), placement.source)
@@ -21,7 +21,7 @@ class SnapshotPlacementTest {
     }
 
     @Test
-    fun `an origin inside the host window scales down by the capture factor`() {
+    fun `the origin scales down with the capture`() {
         val placement = placementIn(
             hostWidth = 400,
             hostHeight = 800,
@@ -34,7 +34,7 @@ class SnapshotPlacementTest {
     }
 
     @Test
-    fun `an origin off the capture grid keeps every host pixel it covers`() {
+    fun `an origin off the grid keeps every pixel it covers`() {
         val placement = placementIn(
             hostWidth = 400,
             hostHeight = 400,
@@ -47,7 +47,7 @@ class SnapshotPlacementTest {
     }
 
     @Test
-    fun `a composable hanging off the host window keeps the snapshot at its own scale`() {
+    fun `a composable past the window edge keeps the scale`() {
         val placement = placementIn(
             hostWidth = 400,
             hostHeight = 800,
@@ -64,7 +64,7 @@ class SnapshotPlacementTest {
     }
 
     @Test
-    fun `a negative origin leaves the part outside the host window uncovered`() {
+    fun `a negative origin leaves the outside uncovered`() {
         val placement = placementIn(
             hostWidth = 400,
             hostHeight = 800,
@@ -78,7 +78,7 @@ class SnapshotPlacementTest {
     }
 
     @Test
-    fun `a host width that is not a multiple of the capture factor reaches the last snapshot column`() {
+    fun `an uneven host width reaches the last column`() {
         val hostWidth = 4 * 270 + 2
         val snapshot = IntSize(width = CaptureScale.snapshotFloor(hostWidth), height = CaptureScale.snapshotFloor(800))
 
@@ -93,7 +93,7 @@ class SnapshotPlacementTest {
     }
 
     @Test
-    fun `a composable entirely off the snapshot draws nothing`() {
+    fun `a composable off the snapshot draws nothing`() {
         val placement = SnapshotPlacement.of(
             originInHost = IntOffset(x = 10_000, y = 10_000),
             size = IntSize(width = 100, height = 100),

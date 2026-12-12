@@ -56,9 +56,11 @@ internal fun ControlDock(
     overlaySource: UnderlaySource?,
     openKind: OverlayKind?,
     liveSnapshot: Boolean,
+    grain: Boolean,
     deviceInfo: String,
     onBlurRadiusChange: (Dp) -> Unit,
     onLiveSnapshotChange: (Boolean) -> Unit,
+    onGrainChange: (Boolean) -> Unit,
     onOpen: (OverlayKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -80,8 +82,10 @@ internal fun ControlDock(
             BlurRow(
                 blurRadius = blurRadius,
                 liveSnapshot = liveSnapshot,
+                grain = grain,
                 onBlurRadiusChange = onBlurRadiusChange,
                 onLiveSnapshotChange = onLiveSnapshotChange,
+                onGrainChange = onGrainChange,
             )
         }
     }
@@ -162,8 +166,10 @@ private fun LauncherTile(kind: OverlayKind, onOpen: (OverlayKind) -> Unit, modif
 private fun BlurRow(
     blurRadius: Dp,
     liveSnapshot: Boolean,
+    grain: Boolean,
     onBlurRadiusChange: (Dp) -> Unit,
     onLiveSnapshotChange: (Boolean) -> Unit,
+    onGrainChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -180,16 +186,17 @@ private fun BlurRow(
             onBlurRadiusChange = onBlurRadiusChange,
             modifier = Modifier.weight(1f),
         )
-        LiveChip(liveSnapshot = liveSnapshot, onLiveSnapshotChange = onLiveSnapshotChange)
+        ToggleChip(label = "Live", selected = liveSnapshot, onSelectedChange = onLiveSnapshotChange)
+        ToggleChip(label = "Grain", selected = grain, onSelectedChange = onGrainChange)
     }
 }
 
 @Composable
-private fun LiveChip(liveSnapshot: Boolean, onLiveSnapshotChange: (Boolean) -> Unit) {
+private fun ToggleChip(label: String, selected: Boolean, onSelectedChange: (Boolean) -> Unit) {
     FilterChip(
-        selected = liveSnapshot,
-        onClick = { onLiveSnapshotChange(!liveSnapshot) },
-        label = { Text(text = "Live", maxLines = 1) },
+        selected = selected,
+        onClick = { onSelectedChange(!selected) },
+        label = { Text(text = label, maxLines = 1) },
         border = null,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = TILE_FILL_ALPHA),
@@ -210,9 +217,11 @@ private fun ControlDockPreview() {
             overlaySource = UnderlaySource.Snapshot,
             openKind = HostedKind.DialogWindow,
             liveSnapshot = false,
+            grain = false,
             deviceInfo = "API 34 · cross-window blur on",
             onBlurRadiusChange = { },
             onLiveSnapshotChange = { },
+            onGrainChange = { },
             onOpen = { },
         )
     }
@@ -228,9 +237,11 @@ private fun ControlRailPreview() {
             overlaySource = null,
             openKind = null,
             liveSnapshot = true,
+            grain = true,
             deviceInfo = "API 30 · cross-window blur off",
             onBlurRadiusChange = { },
             onLiveSnapshotChange = { },
+            onGrainChange = { },
             onOpen = { },
         )
     }

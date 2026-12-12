@@ -13,8 +13,8 @@ internal data class SampleState(
     val blurRadius: Dp = DEFAULT_BLUR_RADIUS,
     val openKind: OverlayKind? = null,
     val liveSnapshot: Boolean = false,
+    val grain: Boolean = false,
     val backdropShift: Int = 0,
-    /** Not saved: the open overlay reports it again after a restore. */
     val overlaySource: UnderlaySource? = null,
 ) {
 
@@ -27,6 +27,7 @@ internal data class SampleState(
                     OverlayKind.entries.indexOf(state.openKind),
                     state.liveSnapshot,
                     state.backdropShift,
+                    state.grain,
                 )
             },
             restore = { saved ->
@@ -35,6 +36,7 @@ internal data class SampleState(
                     openKind = OverlayKind.entries.getOrNull(saved[1] as Int),
                     liveSnapshot = saved[2] as Boolean,
                     backdropShift = saved[3] as Int,
+                    grain = saved[4] as Boolean,
                 )
             },
         )

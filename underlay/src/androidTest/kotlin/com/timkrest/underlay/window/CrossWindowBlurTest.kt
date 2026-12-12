@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.SystemBlurBehind
 import com.timkrest.underlay.showDialogWindow
 import org.junit.Assume.assumeTrue
@@ -27,19 +28,19 @@ class CrossWindowBlurTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Before
-    fun theFlagHasToExist() {
+    fun needsApi31() {
         assumeTrue("FLAG_BLUR_BEHIND arrives in API 31", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
     }
 
     @Test
-    fun withSystemBlurOffTheWindowKeepsTheBlurItSetItself() {
+    fun withSystemBlurOffTheWindowKeepsItsOwnBlur() {
         val window = compose.showDialogWindow()
         val overlay = OverlayWindow.OfWindow(window)
         val systemBlur = crossWindowBlur(overlay, isEnabled = false)
 
         compose.runOnUiThread {
             overlay.setBlurBehind(OWN_BLUR)
-            assertFalse(systemBlur.request(RADIUS_PX), "system blur is off")
+            assertFalse(systemBlur.request(RADIUS_PX, BlurArea.BehindWindow), "system blur is off")
             systemBlur.withdraw()
             systemBlur.release()
         }
@@ -48,14 +49,14 @@ class CrossWindowBlurTest {
     }
 
     @Test
-    fun withdrawingGivesBackTheBlurTheWindowHadWhenTheFlagWentOn() {
+    fun withdrawingRestoresTheOriginalBlur() {
         val window = compose.showDialogWindow()
         val overlay = OverlayWindow.OfWindow(window)
         val systemBlur = crossWindowBlur(overlay, isEnabled = true)
 
         compose.runOnUiThread {
             overlay.setBlurBehind(OWN_BLUR)
-            assertTrue(systemBlur.request(RADIUS_PX), "the window refused the flag")
+            assertTrue(systemBlur.request(RADIUS_PX, BlurArea.BehindWindow), "the window refused the flag")
         }
         assertEquals(BlurBehind.on(RADIUS_PX), compose.runOnUiThread { overlay.blurBehind })
 

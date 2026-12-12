@@ -26,7 +26,7 @@ class UnderlayWindowsTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun anOverlayInsideTheActivityWindowOwnsNoWindowAndHasNoHost() {
+    fun anInWindowOverlayHasNoWindowAndNoHost() {
         lateinit var windows: UnderlayWindows
         compose.setContent { windows = underlayWindows() }
         compose.waitForIdle()
@@ -36,7 +36,7 @@ class UnderlayWindowsTest {
     }
 
     @Test
-    fun aDialogOwnsItsWindowAndSeesTheActivityUnderneath() {
+    fun aDialogHasItsWindowAndTheActivityAsHost() {
         lateinit var windows: UnderlayWindows
         compose.setContent {
             Dialog(onDismissRequest = {}) { windows = underlayWindows() }
@@ -48,7 +48,7 @@ class UnderlayWindowsTest {
     }
 
     @Test
-    fun aPopupOwnsItsRootViewAndSeesTheActivityUnderneath() {
+    fun aPopupHasItsRootViewAndTheActivityAsHost() {
         lateinit var windows: UnderlayWindows
         compose.setContent {
             Popup { windows = underlayWindows() }

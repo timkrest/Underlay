@@ -42,12 +42,17 @@ internal val CARD_SHAPE = RoundedCornerShape(CARD_CORNER)
 internal val CARD_MAX_WIDTH = 340.dp
 internal val CARD_MARGIN = 20.dp
 private const val DISABLED_ALPHA = 0.38f
+private const val GRAIN_NOISE = 0.06f
+
+internal fun grainNoise(grain: Boolean): Float = if (grain) GRAIN_NOISE else 0f
 
 @Composable
 internal fun Modifier.sampleUnderlay(
     blurRadius: Dp,
     liveSnapshot: Boolean,
+    grain: Boolean = false,
     state: UnderlayState? = null,
+    shape: Shape? = null,
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
 ): Modifier = blurredUnderlay(
     blurRadius = blurRadius,
@@ -55,6 +60,8 @@ internal fun Modifier.sampleUnderlay(
     fallback = MaterialTheme.colorScheme.surface,
     liveSnapshot = liveSnapshot,
     state = state,
+    shape = shape,
+    noise = grainNoise(grain),
     onSourceChange = onSourceChange,
 )
 
@@ -64,7 +71,6 @@ internal fun cardWidth(): Dp {
     return minOf(CARD_MAX_WIDTH, windowWidth - CARD_MARGIN * 2)
 }
 
-/** [modifier] brings the backdrop: the underlay, or [CARD_FILL] over an underlay that fills the window. */
 @Composable
 internal fun OverlayCard(
     kind: OverlayKind,

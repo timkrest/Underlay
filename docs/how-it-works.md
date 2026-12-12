@@ -25,6 +25,13 @@ behind it, live and at no cost to the app. Underlay follows
 `WindowManager.addCrossWindowBlurEnabledListener` and switches between `SystemBlur` and `Snapshot`
 as cross-window blur turns on and off. A window that refuses the flag gets `Snapshot`.
 
+A `shape` can't use the flag, which blurs the whole screen. Instead the window gets
+`setBackgroundBlurRadius` and a transparent `GradientDrawable` with the shape's corner radius as its
+background: the platform blurs only under the background, takes the corners from its outline, and
+does so only for a translucent window. Underlay checks before every frame that the shaped
+composable still fills the window and that the shape still has one corner radius, and moves to
+`Snapshot` when either stops being true.
+
 ## The snapshot
 
 The host window is copied at a quarter of its size once the requested frame is drawn: with

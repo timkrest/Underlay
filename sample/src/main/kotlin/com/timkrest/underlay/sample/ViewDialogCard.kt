@@ -35,7 +35,6 @@ private const val BADGE_SP = 14f
 private val BADGE_DOT = 8.dp
 private val SLIDER_TINT = Color(0xFF9FD0FF)
 
-/** The Views counterpart of [OverlayCard], centered on a [root] that fills the dialog window. */
 internal class ViewDialogCard(
     context: Context,
     blurRadius: Dp,
@@ -52,18 +51,20 @@ internal class ViewDialogCard(
         underlay.refresh()
     }, onClose)
 
+    private val cardFrame = FrameLayout(context).apply { addView(card) }
+
     val root: FrameLayout = FrameLayout(context).apply {
         setOnClickListener { onClose() }
         val cardWidth = minOf(context.toPx(CARD_MAX_WIDTH), resources.displayMetrics.widthPixels - context.toPx(CARD_MARGIN) * 2)
-        addView(card, FrameLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        addView(cardFrame, FrameLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }
 
-    val underlay: ViewUnderlay = root.blurredUnderlay(
-        blurRadius = root.context.toPx(blurRadius).toFloat(),
+    val underlay: ViewUnderlay = cardFrame.blurredUnderlay(
+        blurRadius = context.toPx(blurRadius).toFloat(),
         tint = UNDERLAY_TINT.toArgb(),
         fallback = fallback,
         onSourceChange = onSourceChange,
-    )
+    ).apply { cornerRadius = context.toPx(CARD_CORNER).toFloat() }
 
     var source: UnderlaySource? = null
         set(value) {

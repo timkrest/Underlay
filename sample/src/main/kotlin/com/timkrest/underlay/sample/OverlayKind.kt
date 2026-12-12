@@ -54,8 +54,9 @@ internal enum class HostedKind(
         label = "Popup",
         hint = "pass-through",
         windows = "Own window · host window",
-        explanation = "Popup window sized to this card: the system blur still frosts the whole screen behind " +
-            "it, the snapshot only the card. Touches outside pass through: scroll the feed, switch Live on.",
+        explanation = "Popup window sized to this card, the underlay in the card's shape. A popup can't limit the " +
+            "system blur to a shape, so it shows the snapshot. Touches outside pass through: scroll the feed, " +
+            "switch Live on.",
         hasHostWindow = true,
     ),
 
@@ -72,7 +73,9 @@ internal enum class HostedKind(
         label = "Views",
         hint = "View dialog",
         windows = "Own window · host window",
-        explanation = "android.app.Dialog built from Views, the underlay on its root through View.blurredUnderlay.",
+        explanation = "android.app.Dialog built from Views, the underlay on the card through View.blurredUnderlay " +
+            "with a corner radius. Underlay can't reach a View dialog's window to limit the system blur, so it " +
+            "shows the snapshot.",
         hasHostWindow = true,
     ),
 

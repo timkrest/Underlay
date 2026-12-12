@@ -9,7 +9,10 @@ import android.view.WindowManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.core.content.getSystemService
+import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.backdrop.UnderlayBackdrop
 import com.timkrest.underlay.blur.SnapshotBlur
@@ -22,6 +25,7 @@ import com.timkrest.underlay.window.crossWindowBlurOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
+import kotlin.math.roundToInt
 
 internal class UnderlayController(
     private val blur: SnapshotBlur,
@@ -33,6 +37,7 @@ internal class UnderlayController(
     private class Bound(
         val view: View,
         val offsetInView: () -> Offset,
+        val clip: () -> UnderlayClip?,
         val observedTree: ViewTreeObserver,
         val backdrop: UnderlayBackdrop,
         val windows: UnderlayWindows,
@@ -40,6 +45,7 @@ internal class UnderlayController(
 
     private val onMain = scope + Dispatchers.Main.immediate
     private val originInHost = OriginInHost()
+    private val locationInWindow = IntArray(2)
     private val fader = SnapshotFader(onMain, onRedraw)
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
         onBeforeDraw()
@@ -63,6 +69,7 @@ internal class UnderlayController(
         radius: BlurRadius,
         isLive: Boolean,
         offsetInView: () -> Offset = { Offset.Zero },
+        clip: () -> UnderlayClip? = { null },
     ) {
         val windowManager = view.context.getSystemService<WindowManager>()
         val windows = UnderlayWindows.resolve(view, activity, windowManager)
@@ -77,8 +84,9 @@ internal class UnderlayController(
         )
         val observedTree = view.viewTreeObserver.also { it.addOnPreDrawListener(beforeDraw) }
 
-        bound = Bound(view, offsetInView, observedTree, backdrop, windows)
-        backdrop.start(radius, isLive)
+        val bound = Bound(view, offsetInView, clip, observedTree, backdrop, windows)
+        this.bound = bound
+        backdrop.start(radius, isLive, blurAreaOf(bound))
     }
 
     fun unbind() {
@@ -116,10 +124,26 @@ internal class UnderlayController(
     }
 
     private fun onBeforeDraw() {
-        val backdrop = bound?.backdrop ?: return
+        val bound = bound ?: return
+        val backdrop = bound.backdrop
+        backdrop.setArea(blurAreaOf(bound))
         backdrop.reassertSystemBlur()
         dropSnapshotIfHostTurnedSecure()
         if (source == UnderlaySource.Snapshot && currentOrigin() != drawnOrigin) onRedraw()
+    }
+
+    private fun blurAreaOf(bound: Bound): BlurArea {
+        val clip = bound.clip() ?: return BlurArea.BehindWindow
+        val root = bound.view.rootView
+
+        return BlurArea.underShape(clip.cornerRadiusPx, IntRect(topLeftInWindow(bound), clip.size), IntSize(root.width, root.height))
+    }
+
+    private fun topLeftInWindow(bound: Bound): IntOffset {
+        val offset = bound.offsetInView()
+        bound.view.getLocationInWindow(locationInWindow)
+
+        return IntOffset(locationInWindow[0] + offset.x.roundToInt(), locationInWindow[1] + offset.y.roundToInt())
     }
 
     private fun currentOrigin(): IntOffset? {

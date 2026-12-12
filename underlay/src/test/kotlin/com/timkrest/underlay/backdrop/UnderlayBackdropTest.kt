@@ -37,7 +37,7 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `without the system blur the host is captured at a quarter of the sigma`() = withBackdrop {
+    fun `without system blur the snapshot gets a quarter of the sigma`() = withBackdrop {
         start()
         assertEquals(UnderlaySource.Pending, source)
 
@@ -59,7 +59,7 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `the system blur takes over again and drops the snapshot`() = withBackdrop {
+    fun `a returning system blur drops the snapshot`() = withBackdrop {
         start()
         host.landNext()
 
@@ -100,7 +100,7 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `a live snapshot follows host draws only while it is what is drawn`() = withBackdrop {
+    fun `a live snapshot follows host draws only while shown`() = withBackdrop {
         start(isLive = true)
         assertTrue(events.isFollowingDraws)
 
@@ -113,7 +113,7 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `a host draw asks for a capture once the one in flight lands`() = withBackdrop {
+    fun `a host draw waits for the capture in flight`() = withBackdrop {
         start(isLive = true)
         events.draw()
         events.draw()
@@ -124,7 +124,7 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `a resized host drops the snapshot that no longer lines up`() = withBackdrop {
+    fun `a resized host drops the snapshot`() = withBackdrop {
         start()
         host.landNext()
 
@@ -136,7 +136,7 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `release lets go of the window and drops a capture in flight`() = withBackdrop {
+    fun `release drops the window flag and the capture`() = withBackdrop {
         start()
         val reported = changes
 
@@ -150,19 +150,19 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `without a host and a system blur there is only the fallback`() = runTest(UnconfinedTestDispatcher()) {
+    fun `no host and no system blur means fallback`() = runTest(UnconfinedTestDispatcher()) {
         val backdrop = UnderlayBackdrop(systemBlur = null, snapshot = null, hostEvents = null, onChange = {})
 
-        backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = true)
+        backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = true, BlurArea.BehindWindow)
 
         assertEquals(UnderlaySource.Fallback, backdrop.source)
     }
 
     @Test
-    fun `without a host the system blur falls back when it stops`() = runTest(UnconfinedTestDispatcher()) {
+    fun `with no host a stopped system blur falls back`() = runTest(UnconfinedTestDispatcher()) {
         systemBlur.isEnabled = true
         val backdrop = UnderlayBackdrop(systemBlur.factory, snapshot = null, hostEvents = null, onChange = {})
-        backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false)
+        backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false, BlurArea.BehindWindow)
 
         systemBlur.switch(isEnabled = false)
 
@@ -170,16 +170,70 @@ class UnderlayBackdropTest {
     }
 
     @Test
-    fun `before API 31 the host is captured straight away`() = runTest(UnconfinedTestDispatcher()) {
+    fun `before API 31 the host is captured at once`() = runTest(UnconfinedTestDispatcher()) {
         val backdrop = UnderlayBackdrop(systemBlur = null, snapshot(), events.factory, onChange = {})
 
-        backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false)
+        backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false, BlurArea.BehindWindow)
         host.landNext()
 
         assertEquals(UnderlaySource.Snapshot, backdrop.source)
     }
 
-    private fun UnderlayBackdrop.start(isLive: Boolean = false) = start(BlurRadius.ofPx(RADIUS_PX), isLive)
+    @Test
+    fun `an uncoverable shape uses the snapshot`() = withBackdrop(isSystemBlurOn = true) {
+        startShaped(BlurArea.SnapshotOnly)
+        host.landNext()
+
+        assertEquals(UnderlaySource.Snapshot, source)
+        assertNull(systemBlur.appliedArea, "the system blur was asked for an area it cannot cover")
+    }
+
+    @Test
+    fun `a window refusing the shape uses the snapshot`() = withBackdrop(isSystemBlurOn = true) {
+        systemBlur.refusesUnderWindow = true
+
+        startShaped(UNDER_WINDOW)
+        host.landNext()
+
+        assertEquals(UnderlaySource.Snapshot, source)
+    }
+
+    @Test
+    fun `a shape that starts fitting gets the system blur`() = withBackdrop(isSystemBlurOn = true) {
+        startShaped(BlurArea.SnapshotOnly)
+        host.landNext()
+
+        setArea(UNDER_WINDOW)
+
+        assertEquals(UnderlaySource.SystemBlur, source)
+        assertEquals(UNDER_WINDOW, systemBlur.appliedArea)
+        assertNull(image)
+    }
+
+    @Test
+    fun `a shape that stops fitting uses the snapshot`() = withBackdrop(isSystemBlurOn = true) {
+        startShaped(UNDER_WINDOW)
+
+        setArea(BlurArea.SnapshotOnly)
+        host.landNext()
+
+        assertEquals(UnderlaySource.Snapshot, source)
+        assertEquals(1, systemBlur.withdrawals, "the window background blur was left behind")
+    }
+
+    @Test
+    fun `a new corner radius reaches the window`() = withBackdrop(isSystemBlurOn = true) {
+        startShaped(UNDER_WINDOW)
+
+        setArea(BlurArea.UnderWindow(cornerRadiusPx = 8f))
+
+        assertEquals(BlurArea.UnderWindow(cornerRadiusPx = 8f), systemBlur.appliedArea)
+        assertTrue(host.requests.isEmpty(), "nothing is captured under the system blur")
+    }
+
+    private fun UnderlayBackdrop.startShaped(area: BlurArea) = start(BlurRadius.ofPx(RADIUS_PX), isLive = false, area)
+
+    private fun UnderlayBackdrop.start(isLive: Boolean = false) = start(BlurRadius.ofPx(RADIUS_PX), isLive, BlurArea.BehindWindow)
 
     private fun withBackdrop(isSystemBlurOn: Boolean = false, test: UnderlayBackdrop.() -> Unit) =
         runTest(UnconfinedTestDispatcher()) {
@@ -191,5 +245,6 @@ class UnderlayBackdropTest {
 
     private companion object {
         const val RADIUS_PX = 16f
+        val UNDER_WINDOW = BlurArea.UnderWindow(cornerRadiusPx = 24f)
     }
 }

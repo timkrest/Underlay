@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 class SnapshotFadeInTest {
 
     @Test
-    fun `a fade runs from clear to whole over its duration`() {
+    fun `a fade goes from clear to opaque`() {
         val fadeIn = SnapshotFadeIn(startedAtMillis = 1_000L, durationMillis = 200L)
 
         assertEquals(0f, fadeIn.alphaAt(1_000L))
@@ -19,7 +19,7 @@ class SnapshotFadeInTest {
     }
 
     @Test
-    fun `a fade of no length is whole at once`() {
+    fun `a zero-length fade is opaque at once`() {
         assertEquals(1f, SnapshotFadeIn.Done.alphaAt(0L))
         assertFalse(SnapshotFadeIn.Done.isRunningAt(0L))
     }

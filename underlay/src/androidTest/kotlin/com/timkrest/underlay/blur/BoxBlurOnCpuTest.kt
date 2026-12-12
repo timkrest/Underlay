@@ -18,14 +18,14 @@ class BoxBlurOnCpuTest {
     private val capture = halves()
 
     @Test
-    fun aSigmaOfTheSameBoxRadiusComesFromTheCache() {
+    fun theSameBoxRadiusIsCached() {
         val blurred = blurOf(capture, SIGMA)
 
         assertSame(blurred, blurOf(capture, SIGMA + SAME_RADIUS_NUDGE))
     }
 
     @Test
-    fun anotherRadiusOrAnotherCaptureIsBlurredAgain() {
+    fun anotherRadiusOrCaptureIsBlurredAgain() {
         val blurred = blurOf(capture, SIGMA)
 
         assertNotSame(blurred, blurOf(capture, WEAKER_SIGMA))
@@ -33,7 +33,7 @@ class BoxBlurOnCpuTest {
     }
 
     @Test
-    fun aClearedCacheBlursTheSameCaptureAgain() {
+    fun aClearedCacheBlursAgain() {
         val blurred = blurOf(capture, SIGMA)
 
         blur.clearCache()

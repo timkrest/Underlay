@@ -4,7 +4,7 @@ package com.timkrest.underlay.backdrop
 
 internal interface SystemBlurBehind {
 
-    fun request(radiusPx: Int): Boolean
+    fun request(radiusPx: Int, area: BlurArea): Boolean
 
     fun withdraw()
 

@@ -53,12 +53,13 @@ dependencies {
 
 | Source | When | What is drawn |
 |--------|------|---------------|
-| `SystemBlur` | API 31+, own window, cross-window blur on | The system blurs behind the window, the tint on top |
+| `SystemBlur` | API 31+, own window, cross-window blur on | The system blurs behind the window or under the `shape`, the tint on top |
 | `Snapshot` | A host window to capture | The host window, captured, downscaled ×4 and blurred, under the tint |
 | `Pending` | A capture is in flight | The tint only |
 | `Fallback` | No own window, no host window, or the capture failed | The `fallback` color |
 
-Battery saver turns cross-window blur off, moving open overlays to `Snapshot`. Samsung Galaxy phones
+A failed recapture keeps the old snapshot while it still fits the host. Battery saver turns
+cross-window blur off, moving open overlays to `Snapshot`. Samsung Galaxy phones
 and some other devices lack it and always use `Snapshot`.
 
 ## State and refresh
@@ -82,7 +83,34 @@ Box(
 
 `Snapshot` is retaken when the host resizes, on `refresh()` and, in Compose, on a configuration
 change (with Views, call `refresh()`). `liveSnapshot = true` retakes it on every host frame, a
-couple of frames behind, for a capture and a blur per frame.
+couple of frames behind, for a capture and a blur per frame. `refresh()` keeps the old snapshot
+on screen until the new one is ready, and `source` is null while no overlay uses the state.
+
+## Shape and grain
+
+```kotlin
+Modifier.blurredUnderlay(
+    blurRadius = 16.dp,
+    tint = Color.Black.copy(alpha = 0.3f),
+    fallback = MaterialTheme.colorScheme.surface,
+    shape = RoundedCornerShape(28.dp),
+    noise = 0.05f,
+)
+```
+
+With a `shape` the underlay covers only that shape on every source: the snapshot, the tint and the
+fallback are clipped to it. The system can blur under a shape only through the window background,
+so `SystemBlur` needs three things: the composable fills its window, the window is translucent
+(`android:windowIsTranslucent` in its theme), and the shape is a rectangle or a rounded rectangle
+with four equal corners. Underlay then swaps the window background for a transparent rounded one
+and puts the old one back when it lets go. Any other shaped underlay, a popup's included, uses
+`Snapshot`, so the blurred area is the same whatever the source. A Compose `Dialog` with default
+`DialogProperties` sizes its window to the composable. Its theme is `android:dialogTheme` of the
+activity theme, or the activity theme itself with `decorFitsSystemWindows = false`, and stock
+dialog themes are not translucent.
+
+`noise` draws a fixed grain over the backdrop and under the tint, on every source, from 0, none, to
+1, grain only. A value outside that range throws.
 
 ## Views
 
@@ -101,14 +129,20 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 ```
 
 The underlay becomes the view's background, radius in pixels. `ViewUnderlay` exposes `source`,
-`refresh()`, setters and `remove()`, which restores the old background. Call it on your own view,
-not a `decorView` or a `BottomSheetDialog` sheet.
+`refresh()`, setters and `remove()`, which restores the old background; another background takes
+the underlay off as well. `cornerRadius`, in pixels, and `noise` work as `shape` and `noise` above,
+with the view in place of the composable. Underlay can't reach the window of a View `Dialog` or a
+`PopupWindow`, so there a `cornerRadius` always uses `Snapshot`. Call it on the main thread, on
+your own view, not a `decorView` or a `BottomSheetDialog` sheet. The underlay keeps the old background's outline and padding, so
+`clipToOutline` gives it rounded corners. `onSourceChange` never fires before `blurredUnderlay`
+returns, and `source` is null while the view is detached.
 
 ## Limits
 
-- Apply the modifier once per window, to a composable that fills it: `SystemBlur` covers the whole
-  window, `Snapshot` only the composable. A Compose `Dialog` window isn't full-screen by default;
-  the `DialogProperties` in the snippet above make it so.
+- Apply the modifier once per window. Without a `shape`, apply it to a composable that fills the
+  window: `SystemBlur` blurs everything behind the window, `Snapshot` only the composable. A Compose
+  `Dialog` window isn't full-screen by default; the `DialogProperties` in the snippet above make it
+  so.
 - The snapshot is always of the activity window, even under a dialog opened over another dialog.
 - A translucent activity has no host window: without `SystemBlur` it draws `fallback`. An overlay
   inside the activity window always does; use an in-window blur library there.
@@ -120,6 +154,7 @@ not a `decorView` or a `BottomSheetDialog` sheet.
 Every build checks the public API against [`underlay/api/underlay.api`](underlay/api/underlay.api).
 Patch releases don't break it; before 1.0.0 a minor release may, and the changelog says so. A new
 parameter on a function taking `Dp` or `Color` changes its mangled JVM name and needs a rebuild.
+A new `UnderlaySource` may appear in any release, so a `when` over it needs an `else` branch.
 
 ## Sample
 

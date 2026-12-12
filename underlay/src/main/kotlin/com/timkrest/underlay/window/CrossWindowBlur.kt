@@ -5,6 +5,7 @@ package com.timkrest.underlay.window
 import android.os.Build
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
+import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.SystemBlurBehind
 import com.timkrest.underlay.backdrop.SystemBlurFactory
 import java.util.function.Consumer
@@ -27,6 +28,7 @@ private class CrossWindowBlur(
 ) : SystemBlurBehind {
 
     private val listener = Consumer<Boolean> { if (!isReleased) onEnabledChange() }
+    private val backgroundBlur = (overlay as? OverlayWindow.OfWindow)?.let { BackgroundBlur(it.window) }
     private var original: BlurBehind? = null
     private var isReleased = false
 
@@ -34,9 +36,31 @@ private class CrossWindowBlur(
         windowManager.addCrossWindowBlurEnabledListener(listener)
     }
 
-    override fun request(radiusPx: Int): Boolean {
+    override fun request(radiusPx: Int, area: BlurArea): Boolean {
         if (!windowManager.isCrossWindowBlurEnabled) return false
 
+        return when (area) {
+            BlurArea.BehindWindow -> {
+                backgroundBlur?.withdraw()
+                blurBehind(radiusPx)
+            }
+            is BlurArea.UnderWindow -> {
+                withdrawBlurBehind()
+                backgroundBlur?.request(radiusPx, area.cornerRadiusPx) == true
+            }
+            BlurArea.SnapshotOnly -> {
+                withdraw()
+                false
+            }
+        }
+    }
+
+    override fun withdraw() {
+        withdrawBlurBehind()
+        backgroundBlur?.withdraw()
+    }
+
+    private fun blurBehind(radiusPx: Int): Boolean {
         val wanted = BlurBehind.on(radiusPx)
         val current = overlay.blurBehind ?: BlurBehind.Off
         if (current == wanted) return true
@@ -46,7 +70,7 @@ private class CrossWindowBlur(
         return true
     }
 
-    override fun withdraw() {
+    private fun withdrawBlurBehind() {
         val original = original ?: return
         this.original = null
         if (overlay.blurBehind != original) overlay.setBlurBehind(original)

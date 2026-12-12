@@ -48,6 +48,7 @@ internal fun OverlayHost(
     source: UnderlaySource?,
     blurRadius: Dp,
     liveSnapshot: Boolean,
+    grain: Boolean,
     onSourceChange: (UnderlaySource?) -> Unit,
     onShuffle: () -> Unit,
     onBlurRadiusChange: (Dp) -> Unit,
@@ -55,10 +56,14 @@ internal fun OverlayHost(
 ) = key(kind) {
     val underlayState = rememberUnderlayState()
     val currentOnSourceChange by rememberUpdatedState(onSourceChange)
-    val underlay = Modifier.sampleUnderlay(
+
+    @Composable
+    fun underlay(shape: Shape? = null) = Modifier.sampleUnderlay(
         blurRadius = blurRadius,
         liveSnapshot = liveSnapshot,
+        grain = grain,
         state = underlayState,
+        shape = shape,
         onSourceChange = { currentOnSourceChange(it) },
     )
 
@@ -82,19 +87,19 @@ internal fun OverlayHost(
     )
 
     when (kind) {
-        HostedKind.DialogWindow -> FullWindowDialog(onDismiss = onDismiss, modifier = underlay) {
+        HostedKind.DialogWindow -> FullWindowDialog(onDismiss = onDismiss, modifier = underlay()) {
             Card(modifier = Modifier.width(cardWidth()).background(CARD_FILL))
         }
 
         HostedKind.PopupWindow -> PassThroughPopup(onDismiss = onDismiss) {
-            Card(modifier = Modifier.width(cardWidth()).then(underlay))
+            Card(modifier = Modifier.width(cardWidth()).then(underlay(shape = CARD_SHAPE)))
         }
 
         HostedKind.BottomSheet -> TransparentBottomSheet(onDismiss = onDismiss) { shape, hide ->
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(underlay)
+                    .then(underlay())
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding(),
                 shape = shape,
@@ -105,6 +110,7 @@ internal fun OverlayHost(
         HostedKind.ViewDialog -> ViewDialogOverlay(
             blurRadius = blurRadius,
             liveSnapshot = liveSnapshot,
+            grain = grain,
             source = source,
             onSourceChange = onSourceChange,
             onBlurRadiusChange = onBlurRadiusChange,
@@ -113,7 +119,7 @@ internal fun OverlayHost(
         )
 
         HostedKind.SameWindow -> ModalScrim(onDismiss = onDismiss) {
-            Card(modifier = Modifier.width(cardWidth()).then(underlay))
+            Card(modifier = Modifier.width(cardWidth()).then(underlay(shape = CARD_SHAPE)))
         }
     }
 }
@@ -205,6 +211,7 @@ private fun OverlayHostPreview() {
             source = UnderlaySource.Fallback,
             blurRadius = DEFAULT_BLUR_RADIUS,
             liveSnapshot = false,
+            grain = false,
             onSourceChange = { },
             onShuffle = { },
             onBlurRadiusChange = { },

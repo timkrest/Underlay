@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -20,10 +21,14 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.blur.SnapshotBlur
 import com.timkrest.underlay.window.findActivity
@@ -35,6 +40,8 @@ internal class UnderlayNode(
     private var fallback: Color,
     private var liveSnapshot: Boolean,
     private var state: UnderlayState?,
+    private var shape: Shape?,
+    private var noise: Float,
     private var onSourceChange: ((UnderlaySource) -> Unit)?,
 ) : Modifier.Node(),
     DrawModifierNode,
@@ -47,6 +54,8 @@ internal class UnderlayNode(
     private var activity: Activity? = null
     private var configuration: Configuration? = null
     private var refreshes = 0
+    private var clip: UnderlayClip? = null
+    private var clipKey: ClipKey? = null
 
     override fun onAttach() {
         controller = UnderlayController(
@@ -92,19 +101,23 @@ internal class UnderlayNode(
         fallback: Color,
         liveSnapshot: Boolean,
         state: UnderlayState?,
+        shape: Shape?,
+        noise: Float,
         onSourceChange: ((UnderlaySource) -> Unit)?,
     ) {
         val isRadiusNew = this.blurRadius != blurRadius
         val isLivenessNew = this.liveSnapshot != liveSnapshot
         val previousState = this.state
         val isStateNew = previousState !== state
-        val isRepaintNeeded = this.tint != tint || this.fallback != fallback
+        val isRepaintNeeded = this.tint != tint || this.fallback != fallback || this.shape != shape || this.noise != noise
 
         this.blurRadius = blurRadius
         this.tint = tint
         this.fallback = fallback
         this.liveSnapshot = liveSnapshot
         this.state = state
+        this.shape = shape
+        this.noise = noise
         this.onSourceChange = onSourceChange
         if (!isAttached) return
 
@@ -120,15 +133,32 @@ internal class UnderlayNode(
 
     override fun ContentDrawScope.draw() {
         bounds.set(0, 0, size.width.roundToInt(), size.height.roundToInt())
-        painter.draw(drawContext.canvas.nativeCanvas, bounds, controller, tint.toArgb(), fallback.toArgb())
+        val clip = clipFor(IntSize(bounds.width(), bounds.height()))
+        painter.draw(drawContext.canvas.nativeCanvas, bounds, controller, tint.toArgb(), fallback.toArgb(), clip?.path, noise)
         drawContent()
     }
 
     private fun bindWindows() {
-        controller?.bind(requireView(), activity, blurRadiusInPx(), liveSnapshot) {
-            requireLayoutCoordinates().positionInRoot()
-        }
+        controller?.bind(
+            view = requireView(),
+            activity = activity,
+            radius = blurRadiusInPx(),
+            isLive = liveSnapshot,
+            offsetInView = { requireLayoutCoordinates().positionInRoot() },
+            clip = { clipFor(requireLayoutCoordinates().size) },
+        )
     }
+
+    private fun clipFor(size: IntSize): UnderlayClip? {
+        val shape = shape ?: return null
+        val key = ClipKey(shape, size, requireDensity(), requireLayoutDirection())
+        if (key == clipKey) return clip
+
+        clipKey = key
+        return UnderlayClip.of(shape, size, key.layoutDirection, key.density).also { clip = it }
+    }
+
+    private data class ClipKey(val shape: Shape, val size: IntSize, val density: Density, val layoutDirection: LayoutDirection)
 
     private fun readHostContext() {
         observeReads {

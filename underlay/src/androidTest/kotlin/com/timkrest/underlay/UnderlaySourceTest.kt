@@ -39,7 +39,7 @@ class UnderlaySourceTest {
     private val dropdownMenu: Overlay = { content -> DropdownMenu(expanded = true, onDismissRequest = {}) { content() } }
 
     @Test
-    fun anOverlayInsideTheActivityWindowReportsOnlyTheFallback() {
+    fun anInWindowOverlayGetsTheFallback() {
         val reported = showUnderlay(inTheActivityWindow)
         compose.waitForIdle()
 
@@ -62,32 +62,32 @@ class UnderlaySourceTest {
     fun aDropdownMenuNeverReportsTheFallback() = assertFalse(UnderlaySource.Fallback in awaitBackdrop(dropdownMenu))
 
     @Test
-    fun withoutSystemBlurAModalBottomSheetFallsThroughToTheSnapshot() {
+    fun withoutSystemBlurABottomSheetUsesTheSnapshot() {
         systemBlur.switchOff()
 
         assertEquals(UnderlaySource.Snapshot, awaitBackdrop(bottomSheet).last())
     }
 
     @Test
-    fun withoutSystemBlurADialogFallsThroughToTheSnapshot() {
+    fun withoutSystemBlurADialogUsesTheSnapshot() {
         systemBlur.switchOff()
 
         assertEquals(UnderlaySource.Snapshot, awaitBackdrop(inDialog).last())
     }
 
     @Test
-    fun withoutSystemBlurAPopupFallsThroughToTheSnapshot() {
+    fun withoutSystemBlurAPopupUsesTheSnapshot() {
         systemBlur.switchOff()
 
         assertEquals(UnderlaySource.Snapshot, awaitBackdrop(inPopup).last())
     }
 
     @Test
-    fun aDialogFallsThroughToTheSnapshotWhenTheSystemStopsBlurring() =
+    fun aDialogSwitchesToTheSnapshotWhenSystemBlurStops() =
         assertTheSnapshotTakesOverFrom(inDialog)
 
     @Test
-    fun aPopupFallsThroughToTheSnapshotWhenTheSystemStopsBlurring() =
+    fun aPopupSwitchesToTheSnapshotWhenSystemBlurStops() =
         assertTheSnapshotTakesOverFrom(inPopup)
 
     @Test
@@ -105,7 +105,7 @@ class UnderlaySourceTest {
     }
 
     @Test
-    fun theStateFollowsTheOverlayItIsPassedTo() {
+    fun theStateFollowsItsOverlay() {
         val state = UnderlayState()
         val isOpen = mutableStateOf(true)
         val reported = showUnderlay({ content -> if (isOpen.value) inDialog(content) }, state)
@@ -119,7 +119,7 @@ class UnderlaySourceTest {
     }
 
     @Test
-    fun theStateFollowsTheOverlayThatReplacesAnother() {
+    fun theStateFollowsAReplacementOverlay() {
         val state = UnderlayState()
         val isInPopup = mutableStateOf(true)
         showUnderlay({ content -> if (isInPopup.value) inPopup(content) else inTheActivityWindow(content) }, state)

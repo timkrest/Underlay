@@ -18,21 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
-/**
- * Makes the window under this view's window, blurred, the background of this view.
- *
- * The View version of [blurredUnderlay][androidx.compose.ui.Modifier.blurredUnderlay], for an
- * `android.app.Dialog`, a `DialogFragment`, a `BottomSheetDialog` or a `PopupWindow`. Call it on the
- * root of your own layout, not on a `decorView` or a bottom sheet. It keeps the old background's
- * outline and padding, so set `clipToOutline` for rounded corners. [ViewUnderlay.remove] or a new
- * background takes it off.
- *
- * @param blurRadius in pixels, the same value `Modifier.blur` and `blurBehindRadius` take.
- * @param tint drawn over the blur.
- * @param fallback drawn when there is nothing to blur.
- * @param liveSnapshot see [ViewUnderlay.liveSnapshot].
- * @param onSourceChange called when the [UnderlaySource] changes, never before this function returns.
- */
 @MainThread
 @JvmOverloads
 public fun View.blurredUnderlay(
@@ -47,7 +32,6 @@ public fun View.blurredUnderlay(
     return ViewUnderlay(this, blurRadius, tint, fallback, liveSnapshot, onSourceChange)
 }
 
-/** The underlay [blurredUnderlay][android.view.View.blurredUnderlay] put on a view. Main thread only. */
 @MainThread
 public class ViewUnderlay internal constructor(
     private val view: View,
@@ -58,7 +42,6 @@ public class ViewUnderlay internal constructor(
     onSourceChange: OnSourceChangeListener?,
 ) {
 
-    /** Called when the [UnderlaySource] changes. */
     public fun interface OnSourceChangeListener {
         public fun onSourceChange(source: UnderlaySource)
     }
@@ -80,7 +63,6 @@ public class ViewUnderlay internal constructor(
         true
     }
 
-    /** In pixels, the same value `Modifier.blur` and `blurBehindRadius` take. */
     @get:Px
     public var blurRadius: Float = blurRadius
         set(@Px value) {
@@ -88,7 +70,6 @@ public class ViewUnderlay internal constructor(
             binding?.controller?.setRadius(BlurRadius.ofPx(value))
         }
 
-    /** Drawn over the blur. */
     @get:ColorInt
     public var tint: Int
         get() = drawable.tintColor
@@ -96,7 +77,6 @@ public class ViewUnderlay internal constructor(
             drawable.tintColor = value
         }
 
-    /** Drawn when there is nothing to blur. */
     @get:ColorInt
     public var fallback: Int
         get() = drawable.fallbackColor
@@ -104,17 +84,29 @@ public class ViewUnderlay internal constructor(
             drawable.fallbackColor = value
         }
 
-    /** Capture the host again on every host frame. Costs a capture and a blur each time. */
     public var liveSnapshot: Boolean = liveSnapshot
         set(value) {
             field = value
             binding?.controller?.setLive(value)
         }
 
-    /** Called when the [UnderlaySource] changes. */
+    @get:Px
+    public var cornerRadius: Float?
+        get() = drawable.cornerRadius
+        set(@Px value) {
+            val isRadius = value == null || (value.isFinite() && value >= 0f)
+            require(isRadius) { "cornerRadius must be null or finite and not negative, got $value" }
+            drawable.cornerRadius = value
+        }
+
+    public var noise: Float
+        get() = drawable.noise
+        set(value) {
+            drawable.noise = requireNoise(value)
+        }
+
     public var onSourceChange: OnSourceChangeListener? = onSourceChange
 
-    /** Null while the view is detached or the underlay removed. */
     public val source: UnderlaySource? get() = binding?.controller?.source
 
     init {
@@ -124,15 +116,10 @@ public class ViewUnderlay internal constructor(
         if (view.isAttachedToWindow) view.post(::bind)
     }
 
-    /**
-     * Retakes the snapshot after the host changed without resizing, a handled configuration change
-     * included. The old one stays until the new one is ready.
-     */
     public fun refresh() {
         binding?.controller?.recapture()
     }
 
-    /** Takes the underlay off and puts the old background back. */
     public fun remove() {
         if (isRemoved) return
         isRemoved = true
@@ -156,7 +143,13 @@ public class ViewUnderlay internal constructor(
         binding = Binding(scope, controller)
         drawable.controller = controller
         view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
-        controller.bind(view, view.context.findActivity(), BlurRadius.ofPx(blurRadius), liveSnapshot)
+        controller.bind(
+            view = view,
+            activity = view.context.findActivity(),
+            radius = BlurRadius.ofPx(blurRadius),
+            isLive = liveSnapshot,
+            clip = { drawable.clip },
+        )
     }
 
     private fun unbind() {

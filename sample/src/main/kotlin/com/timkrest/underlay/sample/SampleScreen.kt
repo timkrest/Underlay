@@ -63,9 +63,11 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
                 overlaySource = state.overlaySource,
                 openKind = state.openKind,
                 liveSnapshot = state.liveSnapshot,
+                grain = state.grain,
                 deviceInfo = deviceInfo(crossWindowBlur),
                 onBlurRadiusChange = onBlurRadiusChange,
                 onLiveSnapshotChange = { live -> state = state.copy(liveSnapshot = live) },
+                onGrainChange = { grain -> state = state.copy(grain = grain) },
                 onOpen = { kind ->
                     state = state.copy(openKind = kind)
                     if (kind == OverlayKind.TranslucentActivity) translucentLauncher.launch(state.blurRadius)
@@ -81,6 +83,7 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
             source = state.overlaySource,
             blurRadius = state.blurRadius,
             liveSnapshot = state.liveSnapshot,
+            grain = state.grain,
             onSourceChange = { source -> state = state.copy(overlaySource = source) },
             onShuffle = { state = state.copy(backdropShift = state.backdropShift + 1) },
             onBlurRadiusChange = onBlurRadiusChange,

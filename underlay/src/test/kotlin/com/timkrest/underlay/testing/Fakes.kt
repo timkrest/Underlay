@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.colorspace.ColorSpace
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.HostWindowEvents
 import com.timkrest.underlay.backdrop.HostWindowEventsFactory
 import com.timkrest.underlay.backdrop.SystemBlurBehind
@@ -88,6 +89,9 @@ internal class FakeSystemBlur(var isEnabled: Boolean) : SystemBlurBehind {
 
     var appliedRadiusPx: Int? = null
         private set
+    var appliedArea: BlurArea? = null
+        private set
+    var refusesUnderWindow = false
     var withdrawals = 0
         private set
     var isReleased = false
@@ -99,14 +103,20 @@ internal class FakeSystemBlur(var isEnabled: Boolean) : SystemBlurBehind {
         this
     }
 
-    override fun request(radiusPx: Int): Boolean {
-        if (isEnabled) appliedRadiusPx = radiusPx
-        return isEnabled
+    override fun request(radiusPx: Int, area: BlurArea): Boolean {
+        val isRefused = area == BlurArea.SnapshotOnly || (refusesUnderWindow && area is BlurArea.UnderWindow)
+        val isGranted = isEnabled && !isRefused
+        if (isGranted) {
+            appliedRadiusPx = radiusPx
+            appliedArea = area
+        }
+        return isGranted
     }
 
     override fun withdraw() {
         withdrawals++
         appliedRadiusPx = null
+        appliedArea = null
     }
 
     override fun release() {

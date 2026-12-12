@@ -20,7 +20,6 @@ androidTargetSdk = "36"
 
 jvmToolchain = "21"
 jvmTarget = "11"
-# Readable by consumers on Kotlin 2.2 and AGP 8.x.
 kotlinStdlib = "2.2.20"
 
 [libraries]
@@ -46,7 +45,6 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 
-# build-logic
 android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 mavenPublish-gradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }

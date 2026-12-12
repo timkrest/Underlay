@@ -29,7 +29,7 @@ class WindowCaptureTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun theHostWindowIsCapturedWithTheColorOnScreen() {
+    fun theCaptureHasTheColorsOnScreen() {
         showFullScreen(Color.Red)
 
         val center = Color(captureHostWindow().centerPixel())
@@ -39,7 +39,7 @@ class WindowCaptureTest {
     }
 
     @Test
-    fun aCaptureIsTheLargestExactDownscaleThatFitsTheWindow() {
+    fun aCaptureIsTheLargestExactDownscale() {
         showFullScreen(Color.Blue)
         val decorView = compose.activity.window.decorView
 
