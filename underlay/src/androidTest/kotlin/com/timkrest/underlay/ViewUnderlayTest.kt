@@ -342,7 +342,7 @@ class ViewUnderlayTest {
         val HOST = Color.Red
         val FALLBACK = Color.Yellow
         val OTHER_TINT = Color.Blue.copy(alpha = 0.5f)
-        const val CONTENT_PX = 360
+        const val CONTENT_PX = 240
         const val MINIMUM_WIDTH_PX = 120
         const val MINIMUM_HEIGHT_PX = 80
         const val OWN_BLUR_RADIUS_PX = 19
