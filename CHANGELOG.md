@@ -7,6 +7,14 @@ version.
 
 ## [Unreleased]
 
+### Changed
+
+- On API 31+ a live `Snapshot` follows the host on the GPU: the overlay draws the host's views
+  through `RenderEffect` in the frame after each host frame, with no `PixelCopy` and no capture to
+  wait for. A host that holds a `SurfaceView`, `TextureView` or `WebView` is still captured on every
+  frame, as is every live snapshot below API 31. While the host animates under the overlay, it
+  redraws its whole window instead of a partial update.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added

@@ -40,6 +40,20 @@ API 31+ and with three box-blur passes on `Dispatchers.Default` below. Until the
 only the tint is drawn; the first snapshot fades in over 200 ms. A failed recapture keeps the old
 snapshot unless the host has resized.
 
+A live snapshot on API 31+ is not a copy. The overlay records the host's decor view at a quarter of
+its size into a `RenderNode`, which keeps references to the host's own render nodes, and draws it
+through a second node that carries the `RenderEffect` blur and covers only the overlay's area plus
+three sigmas, as far as the blur reaches. It redraws in the frame after each host frame. The host
+is recorded only while it has nothing left to draw (`View.isDirty` is false), so the overlay never
+records a view the host has yet to record itself; otherwise the previous recording is drawn again.
+Its nodes are shared with the host, so the overlay's renderer can apply a change the host has made
+but not drawn yet, and the host would then not repaint that area; the overlay invalidates the host
+decor in that case, and the host repaints its whole window. A host that holds a `SurfaceView`,
+`TextureView` or `WebView`, whose pixels are not in the render nodes, a secure host under an
+insecure overlay, and an overlay window without hardware acceleration are captured as above. A
+single software draw of a live overlay, such as `View.drawToBitmap`, gets only the tint. The host
+tree is checked for such views on every host frame, so one scrolled into a list counts too.
+
 `blurRadius` is the radius `Modifier.blur`, `blurBehindRadius` and `RenderEffect.createBlurEffect`
 take, in window pixels. The snapshot turns it into the platform's Gaussian sigma,
 `0.57735 * radius + 0.5`, scaled to the quarter-size copy, so `SystemBlur` and `Snapshot` blur

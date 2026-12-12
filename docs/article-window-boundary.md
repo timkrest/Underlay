@@ -212,7 +212,7 @@ underneath, then takes the best thing available. Step one from above is `SystemB
 | Source | Requires | What it costs |
 | --- | --- | --- |
 | `SystemBlur` | API 31+, its own window, cross-window blur on | nothing, for the app |
-| `Snapshot` | API 23+, a reachable host window | frozen, or a couple of frames behind with `liveSnapshot` |
+| `Snapshot` | API 23+, a reachable host window | frozen, or following the host with `liveSnapshot` |
 | `Pending` | — | only the tint until the capture lands |
 | `Fallback` | — | a solid color |
 
@@ -277,10 +277,11 @@ arrives under the tint.
 
 The snapshot is frozen by default. It's taken when the overlay opens, again on a configuration
 change (rotation, split-screen) and whenever you call `refresh()`. For a list scrolling under a
-popup there's `liveSnapshot = true`: the host window is captured again every time it draws, one
-capture in flight at a time, so the backdrop trails the host by a couple of frames. That's a
-`PixelCopy` and a blur per host frame for as long as the host keeps drawing, which is why it's off
-by default.
+popup there's `liveSnapshot = true`. On API 31+ the overlay draws the host's own view tree at a
+quarter size and blurs it on the GPU, one frame behind the host, with no copy at all. Over a
+`SurfaceView`, `TextureView` or `WebView`, whose pixels aren't in that tree, and below API 31 the
+host window is captured again every time it draws instead, a couple of frames behind: a `PixelCopy`
+and a blur per host frame for as long as the host keeps drawing, which is why it's off by default.
 
 `FLAG_BLUR_BEHIND` is a window flag, so `SystemBlur` blurs everything behind the overlay window,
 while `Snapshot` only blurs what's behind the composable. Put the modifier on a composable that

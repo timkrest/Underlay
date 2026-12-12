@@ -100,4 +100,4 @@ private fun View.drawScaledInto(destination: Bitmap): Boolean = try {
     false
 }
 
-private fun View.isDrawable(): Boolean = isShown && width > 0 && height > 0
+internal fun View.isDrawable(): Boolean = isShown && width > 0 && height > 0

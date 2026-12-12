@@ -4,6 +4,8 @@ package com.timkrest.underlay.backdrop
 
 internal interface HostWindowEvents {
 
+    val showsExternalContent: Boolean
+
     fun followDraws(isFollowing: Boolean)
 
     fun release()

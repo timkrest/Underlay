@@ -2,17 +2,24 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.testing
 
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Path
+import android.graphics.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.colorspace.ColorSpace
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.unit.IntOffset
 import com.timkrest.underlay.backdrop.BlurArea
+import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.backdrop.HostWindowEvents
 import com.timkrest.underlay.backdrop.HostWindowEventsFactory
 import com.timkrest.underlay.backdrop.SystemBlurBehind
 import com.timkrest.underlay.backdrop.SystemBlurFactory
 import com.timkrest.underlay.blur.SnapshotBlur
 import com.timkrest.underlay.snapshot.HostCapture
+import com.timkrest.underlay.snapshot.LiveHost
 import kotlinx.coroutines.CompletableDeferred
 
 internal open class FakeImage(private val name: String) : ImageBitmap {
@@ -131,6 +138,7 @@ internal class FakeSystemBlur(var isEnabled: Boolean) : SystemBlurBehind {
 
 internal class FakeHostWindowEvents : HostWindowEvents {
 
+    override var showsExternalContent = false
     var isFollowingDraws = false
         private set
     var isReleased = false
@@ -156,5 +164,25 @@ internal class FakeHostWindowEvents : HostWindowEvents {
 
     fun draw() {
         if (isFollowingDraws) onDraw()
+    }
+}
+
+internal class FakeLiveHost(override var isDrawable: Boolean) : LiveHost {
+
+    var discards = 0
+        private set
+
+    override fun draw(
+        canvas: Canvas,
+        area: Rect,
+        clip: Path?,
+        originInHost: IntOffset,
+        radius: BlurRadius,
+        colorFilter: ColorFilter?,
+        alpha: Int,
+    ) = Unit
+
+    override fun discard() {
+        discards++
     }
 }

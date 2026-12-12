@@ -78,10 +78,13 @@ internal class UnderlayPainter {
     }
 
     private fun drawSnapshotOf(controller: UnderlayController, canvas: Canvas, bounds: Rect, clip: Path?, alpha: Int) {
+        val snapshotAlpha = (controller.snapshotAlpha * alpha).roundToInt()
+        if (controller.drawLiveHost(canvas, bounds, clip, colorFilter, snapshotAlpha)) return
+
         val snapshot = controller.snapshot ?: return
         val origin = controller.recordDrawnOrigin() ?: return
 
-        drawSnapshot(canvas, bounds, snapshot, origin, alpha = (controller.snapshotAlpha * alpha).roundToInt(), clip)
+        drawSnapshot(canvas, bounds, snapshot, origin, snapshotAlpha, clip)
     }
 
     private fun drawColor(canvas: Canvas, bounds: Rect, clip: Path?, @ColorInt color: Int, alpha: Int) {

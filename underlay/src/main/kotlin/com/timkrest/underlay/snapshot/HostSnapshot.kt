@@ -11,6 +11,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
+internal typealias HostSnapshotFactory = (onChange: () -> Unit) -> HostSnapshot
+
 internal class HostSnapshot(
     private val host: HostCapture,
     private val blur: SnapshotBlur,

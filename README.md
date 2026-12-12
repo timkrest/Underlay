@@ -54,7 +54,7 @@ dependencies {
 | Source | When | What is drawn |
 |--------|------|---------------|
 | `SystemBlur` | API 31+, own window, cross-window blur on | The system blurs behind the window or under the `shape`, the tint on top |
-| `Snapshot` | A host window to capture | The host window, captured, downscaled ×4 and blurred, under the tint |
+| `Snapshot` | A host window to capture or draw | The host window, captured or drawn live, downscaled ×4 and blurred, under the tint |
 | `Pending` | A capture is in flight | The tint only |
 | `Fallback` | No own window, no host window, or the capture failed | The `fallback` color |
 
@@ -82,9 +82,13 @@ Box(
 ```
 
 `Snapshot` is retaken when the host resizes, on `refresh()` and, in Compose, on a configuration
-change (with Views, call `refresh()`). `liveSnapshot = true` retakes it on every host frame, a
-couple of frames behind, for a capture and a blur per frame. `refresh()` keeps the old snapshot
-on screen until the new one is ready, and `source` is null while no overlay uses the state.
+change (with Views, call `refresh()`). `liveSnapshot = true` makes it follow the host. On API 31+
+the underlay draws the host's views itself on the GPU in the frame after each host frame, with no
+capture. While the host animates under it, the host redraws its whole window instead of a partial
+update. Below API 31, and over a host that holds a `SurfaceView`, `TextureView` or `WebView`, it
+retakes the snapshot on every host frame instead, a couple of frames behind, for a capture and a
+blur per frame. `refresh()` keeps the old snapshot on screen until the new one is ready, and
+`source` is null while no overlay uses the state.
 
 ## Shape and grain
 

@@ -4,33 +4,52 @@ package com.timkrest.underlay.backdrop
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.timkrest.underlay.UnderlaySource
-import com.timkrest.underlay.snapshot.HostSnapshot
+import com.timkrest.underlay.snapshot.HostSnapshotFactory
+import com.timkrest.underlay.snapshot.LiveHost
 
 internal class UnderlayBackdrop(
     systemBlur: SystemBlurFactory?,
-    private val snapshot: HostSnapshot?,
+    snapshot: HostSnapshotFactory?,
+    private val liveHost: LiveHost?,
     hostEvents: HostWindowEventsFactory?,
     private val onChange: () -> Unit,
+    private val onLiveHostDrawn: () -> Unit,
 ) {
 
     private enum class Rung { SystemBlur, Snapshot }
 
+    private enum class HostDrawing { Captured, Live, LiveUntilCaptured }
+
     private var rung: Rung? = null
-    private var radius = BlurRadius.None
+    private var hostDrawing = HostDrawing.Captured
     private var area: BlurArea = BlurArea.BehindWindow
     private var isLive = false
     private var isReleased = false
 
+    var radius = BlurRadius.None
+        private set
+
     private val systemBlur = systemBlur?.invoke(::climbLadder)
+    private val snapshot = snapshot?.invoke(::onSnapshotChange)
     private val hostEvents = hostEvents?.invoke(::startOver, ::onHostDrawn)
 
     val image: ImageBitmap? get() = snapshot?.image
+
+    val liveHostToDraw: LiveHost? get() = liveHost?.takeIf { drawsHostLive }
 
     val source: UnderlaySource
         get() = when {
             rung == Rung.SystemBlur -> UnderlaySource.SystemBlur
             snapshot == null -> UnderlaySource.Fallback
+            drawsHostLive -> UnderlaySource.Snapshot
             else -> snapshot.source
+        }
+
+    private val drawsHostLive: Boolean
+        get() = when (hostDrawing) {
+            HostDrawing.Captured -> false
+            HostDrawing.Live -> true
+            HostDrawing.LiveUntilCaptured -> liveHost?.isDrawable == true
         }
 
     fun start(radius: BlurRadius, isLive: Boolean, area: BlurArea) {
@@ -50,11 +69,25 @@ internal class UnderlayBackdrop(
     fun setLive(isLive: Boolean) {
         this.isLive = isLive
         followHostDraws()
+        recheckLiveHost()
     }
 
     fun setRadius(radius: BlurRadius) {
         this.radius = radius
-        if (rung == Rung.SystemBlur) climbLadder() else snapshot?.reblur(radius.snapshotSigma)
+        if (rung == Rung.SystemBlur) return climbLadder()
+
+        snapshot?.reblur(radius.snapshotSigma)
+        if (drawsHostLive) onChange()
+    }
+
+    fun recheckLiveHost() {
+        if (isReleased || rung != Rung.Snapshot) return
+
+        val canDraw = canDrawHostLive()
+        if (canDraw == (hostDrawing == HostDrawing.Live)) return
+
+        if (canDraw) drawHostLive() else handOverToCapture()
+        onChange()
     }
 
     fun reassertSystemBlur() {
@@ -62,7 +95,7 @@ internal class UnderlayBackdrop(
     }
 
     fun recapture() {
-        if (rung == Rung.SystemBlur) return
+        if (rung == Rung.SystemBlur || hostDrawing == HostDrawing.Live) return
 
         snapshot?.capture(radius.snapshotSigma)
     }
@@ -70,6 +103,7 @@ internal class UnderlayBackdrop(
     fun startOver() {
         if (isReleased) return
 
+        if (hostDrawing == HostDrawing.LiveUntilCaptured) drawHostCaptured()
         snapshot?.discard()
         recapture()
         onChange()
@@ -80,6 +114,7 @@ internal class UnderlayBackdrop(
         hostEvents?.release()
         systemBlur?.release()
         snapshot?.discard()
+        liveHost?.discard()
     }
 
     private fun climbLadder() {
@@ -89,11 +124,12 @@ internal class UnderlayBackdrop(
         if (reached == rung) return
 
         rung = reached
+        if (canDrawHostLive()) hostDrawing = HostDrawing.Live else drawHostCaptured()
         when (reached) {
             Rung.SystemBlur -> snapshot?.discard()
             Rung.Snapshot -> {
                 systemBlur?.withdraw()
-                snapshot?.capture(radius.snapshotSigma)
+                if (hostDrawing == HostDrawing.Captured) snapshot?.capture(radius.snapshotSigma)
             }
         }
         followHostDraws()
@@ -103,7 +139,34 @@ internal class UnderlayBackdrop(
     private fun onHostDrawn() {
         if (isReleased) return
 
-        snapshot?.captureWhenIdle(radius.snapshotSigma)
+        if (hostDrawing == HostDrawing.Live) onLiveHostDrawn() else snapshot?.captureWhenIdle(radius.snapshotSigma)
+    }
+
+    private fun onSnapshotChange() {
+        val isHandOverDone = hostDrawing == HostDrawing.LiveUntilCaptured && snapshot?.source != UnderlaySource.Pending
+        if (isHandOverDone) drawHostCaptured()
+        onChange()
+    }
+
+    private fun canDrawHostLive(): Boolean =
+        isLive &&
+            rung == Rung.Snapshot &&
+            liveHost?.isDrawable == true &&
+            hostEvents?.showsExternalContent == false
+
+    private fun drawHostLive() {
+        hostDrawing = HostDrawing.Live
+        snapshot?.discard()
+    }
+
+    private fun handOverToCapture() {
+        hostDrawing = HostDrawing.LiveUntilCaptured
+        snapshot?.capture(radius.snapshotSigma)
+    }
+
+    private fun drawHostCaptured() {
+        hostDrawing = HostDrawing.Captured
+        liveHost?.discard()
     }
 
     private fun followHostDraws() {

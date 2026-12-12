@@ -3,6 +3,10 @@
 package com.timkrest.underlay
 
 import android.app.Activity
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Path
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.Window
@@ -23,6 +27,7 @@ import com.timkrest.underlay.window.DecorViewEvents
 import com.timkrest.underlay.window.UnderlayWindows
 import com.timkrest.underlay.window.WindowCapture
 import com.timkrest.underlay.window.crossWindowBlurOrNull
+import com.timkrest.underlay.window.liveHostOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
@@ -64,6 +69,16 @@ internal class UnderlayController(
 
     fun recordDrawnOrigin(): IntOffset? = currentOrigin().also { drawnOrigin = it }
 
+    fun drawLiveHost(canvas: Canvas, area: Rect, clip: Path?, colorFilter: ColorFilter?, alpha: Int): Boolean {
+        val backdrop = bound?.backdrop ?: return false
+        val liveHost = backdrop.liveHostToDraw ?: return false
+        if (!canvas.isHardwareAccelerated) return false
+        val origin = recordDrawnOrigin() ?: return false
+
+        liveHost.draw(canvas, area, clip, origin, backdrop.radius, colorFilter, alpha)
+        return true
+    }
+
     fun bind(
         view: View,
         activity: Activity?,
@@ -78,11 +93,13 @@ internal class UnderlayController(
         val host = windows.host
         val backdrop = UnderlayBackdrop(
             systemBlur = crossWindowBlurOrNull(windows.overlay, windowManager),
-            snapshot = host?.let { HostSnapshot(WindowCapture(it, windows::mayShowHost), blur, onMain, ::onBackdropChange) },
+            snapshot = host?.let { { onChange -> HostSnapshot(WindowCapture(it, windows::mayShowHost), blur, onMain, onChange) } },
+            liveHost = liveHostOrNull(host, view, windows::mayShowHost),
             hostEvents = host?.let {
-                { onResize, onDraw -> DecorViewEvents(it.decorView, onResize, onDraw, ::dropSnapshotIfHostTurnedSecure) }
+                { onResize, onDraw -> DecorViewEvents(it.decorView, onResize, onDraw, ::recheckHost) }
             },
             onChange = ::onBackdropChange,
+            onLiveHostDrawn = onRedraw,
         )
         val observedTree = view.viewTreeObserver.also { it.addOnPreDrawListener(beforeDraw) }
 
@@ -120,9 +137,11 @@ internal class UnderlayController(
         bound?.backdrop?.recapture()
     }
 
-    private fun dropSnapshotIfHostTurnedSecure() {
+    private fun recheckHost() {
         val bound = bound ?: return
-        if (bound.backdrop.image != null && !bound.windows.mayShowHost()) bound.backdrop.startOver()
+        val backdrop = bound.backdrop
+        backdrop.recheckLiveHost()
+        if (backdrop.image != null && !bound.windows.mayShowHost()) backdrop.startOver()
     }
 
     private fun onBeforeDraw() {
@@ -130,7 +149,7 @@ internal class UnderlayController(
         val backdrop = bound.backdrop
         backdrop.setArea(blurAreaOf(bound))
         backdrop.reassertSystemBlur()
-        dropSnapshotIfHostTurnedSecure()
+        recheckHost()
         if (source == UnderlaySource.Snapshot && currentOrigin() != drawnOrigin) onRedraw()
     }
 
@@ -161,7 +180,7 @@ internal class UnderlayController(
         val wasShowingSnapshot = source == UnderlaySource.Snapshot
 
         report(backdrop.source)
-        if (!wasShowingSnapshot && backdrop.image != null) fader.fadeIn(bound.view.context.animatorDurationScale())
+        if (!wasShowingSnapshot && source == UnderlaySource.Snapshot) fader.fadeIn(bound.view.context.animatorDurationScale())
         onRedraw()
     }
 

@@ -4,8 +4,10 @@ package com.timkrest.underlay.backdrop
 
 import com.timkrest.underlay.UnderlaySource
 import com.timkrest.underlay.snapshot.HostSnapshot
+import com.timkrest.underlay.snapshot.HostSnapshotFactory
 import com.timkrest.underlay.testing.FakeHostCapture
 import com.timkrest.underlay.testing.FakeHostWindowEvents
+import com.timkrest.underlay.testing.FakeLiveHost
 import com.timkrest.underlay.testing.FakeSnapshotBlur
 import com.timkrest.underlay.testing.FakeSystemBlur
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -25,7 +28,10 @@ class UnderlayBackdropTest {
     private val blur = FakeSnapshotBlur()
     private val events = FakeHostWindowEvents()
     private val systemBlur = FakeSystemBlur(isEnabled = false)
+    private val liveHost = FakeLiveHost(isDrawable = true)
     private var changes = 0
+    private val reportedSources = mutableListOf<UnderlaySource>()
+    private var liveHostDraws = 0
 
     @Test
     fun `the system blur wins whenever it is on`() = withBackdrop(isSystemBlurOn = true) {
@@ -151,7 +157,14 @@ class UnderlayBackdropTest {
 
     @Test
     fun `no host and no system blur means fallback`() = runTest(UnconfinedTestDispatcher()) {
-        val backdrop = UnderlayBackdrop(systemBlur = null, snapshot = null, hostEvents = null, onChange = {})
+        val backdrop = UnderlayBackdrop(
+            systemBlur = null,
+            snapshot = null,
+            liveHost = null,
+            hostEvents = null,
+            onChange = {},
+            onLiveHostDrawn = {},
+        )
 
         backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = true, BlurArea.BehindWindow)
 
@@ -161,7 +174,14 @@ class UnderlayBackdropTest {
     @Test
     fun `with no host a stopped system blur falls back`() = runTest(UnconfinedTestDispatcher()) {
         systemBlur.isEnabled = true
-        val backdrop = UnderlayBackdrop(systemBlur.factory, snapshot = null, hostEvents = null, onChange = {})
+        val backdrop = UnderlayBackdrop(
+            systemBlur.factory,
+            snapshot = null,
+            liveHost = null,
+            hostEvents = null,
+            onChange = {},
+            onLiveHostDrawn = {},
+        )
         backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false, BlurArea.BehindWindow)
 
         systemBlur.switch(isEnabled = false)
@@ -171,7 +191,7 @@ class UnderlayBackdropTest {
 
     @Test
     fun `before API 31 the host is captured at once`() = runTest(UnconfinedTestDispatcher()) {
-        val backdrop = UnderlayBackdrop(systemBlur = null, snapshot(), events.factory, onChange = {})
+        val backdrop = UnderlayBackdrop(systemBlur = null, snapshot(), liveHost = null, events.factory, onChange = {}, onLiveHostDrawn = {})
 
         backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false, BlurArea.BehindWindow)
         host.landNext()
@@ -231,17 +251,233 @@ class UnderlayBackdropTest {
         assertTrue(host.requests.isEmpty(), "nothing is captured under the system blur")
     }
 
+    @Test
+    fun `a live underlay draws the host without capturing it`() = withLiveHost {
+        start(isLive = true)
+
+        assertEquals(UnderlaySource.Snapshot, source)
+        assertNotNull(liveHostToDraw)
+        assertTrue(host.requests.isEmpty(), "the live host was captured first")
+    }
+
+    @Test
+    fun `a host draw redraws the live host instead of capturing`() = withLiveHost {
+        start(isLive = true)
+
+        events.draw()
+        events.draw()
+
+        assertEquals(2, liveHostDraws)
+        assertTrue(host.requests.isEmpty(), "a host draw was captured")
+    }
+
+    @Test
+    fun `a still underlay captures the host`() = withLiveHost {
+        start(isLive = false)
+
+        assertNull(liveHostToDraw)
+        assertEquals(UnderlaySource.Pending, source)
+        assertEquals(1, host.requests.size)
+    }
+
+    @Test
+    fun `a host with external content is captured on every draw`() = withLiveHost {
+        events.showsExternalContent = true
+        start(isLive = true)
+        host.landNext()
+
+        events.draw()
+
+        assertNull(liveHostToDraw)
+        assertEquals(2, host.requests.size)
+        assertEquals(0, liveHostDraws)
+    }
+
+    @Test
+    fun `external content appearing sends the host back to capturing`() = withLiveHost {
+        start(isLive = true)
+
+        events.showsExternalContent = true
+        recheckLiveHost()
+        host.landNext()
+        events.draw()
+
+        assertNull(liveHostToDraw)
+        assertEquals(2, host.requests.size)
+    }
+
+    @Test
+    fun `going still keeps the live host until the capture lands`() = withLiveHost {
+        start(isLive = true)
+
+        setLive(false)
+
+        assertNotNull(liveHostToDraw)
+        assertEquals(UnderlaySource.Snapshot, source)
+
+        host.landNext()
+
+        assertNull(liveHostToDraw)
+        assertEquals(UnderlaySource.Snapshot, source)
+    }
+
+    @Test
+    fun `going live drops the capture`() = withLiveHost {
+        start(isLive = false)
+        host.landNext()
+
+        setLive(true)
+
+        assertNull(image)
+        assertNotNull(liveHostToDraw)
+        assertEquals(UnderlaySource.Snapshot, source)
+    }
+
+    @Test
+    fun `a host turning secure stops drawing it at once`() = withLiveHost {
+        start(isLive = true)
+
+        liveHost.isDrawable = false
+        recheckLiveHost()
+
+        assertNull(liveHostToDraw)
+        host.fail()
+        assertEquals(UnderlaySource.Fallback, source)
+    }
+
+    @Test
+    fun `starting over while live keeps drawing the host without a capture`() = withLiveHost {
+        start(isLive = true)
+
+        startOver()
+
+        assertNotNull(liveHostToDraw)
+        assertEquals(UnderlaySource.Snapshot, source)
+        assertTrue(host.requests.isEmpty(), "starting over captured the live host")
+    }
+
+    @Test
+    fun `starting over during the hand-over waits for a fresh capture`() = withLiveHost {
+        start(isLive = true)
+        setLive(false)
+
+        startOver()
+
+        assertNull(liveHostToDraw)
+        assertEquals(UnderlaySource.Pending, source)
+        assertEquals(1, liveHost.discards)
+    }
+
+    @Test
+    fun `a capture failing after going still falls back`() = withLiveHost {
+        start(isLive = true)
+        setLive(false)
+
+        host.fail()
+
+        assertNull(liveHostToDraw)
+        assertEquals(UnderlaySource.Fallback, source)
+    }
+
+    @Test
+    fun `the live host keeps its recording until the capture takes over`() = withLiveHost {
+        start(isLive = true)
+
+        setLive(false)
+        assertEquals(0, liveHost.discards)
+
+        host.landNext()
+        assertEquals(1, liveHost.discards)
+    }
+
+    @Test
+    fun `handing the live host over to a capture never leaves the snapshot`() = withLiveHost {
+        start(isLive = true)
+
+        setLive(false)
+        host.landNext()
+
+        assertEquals(listOf(UnderlaySource.Snapshot), reportedSources.distinct())
+    }
+
+    @Test
+    fun `going live over a capture never leaves the snapshot`() = withLiveHost {
+        start(isLive = false)
+        host.landNext()
+        reportedSources.clear()
+
+        setLive(true)
+
+        assertEquals(listOf(UnderlaySource.Snapshot), reportedSources.distinct())
+    }
+
+    @Test
+    fun `the system blur takes over from the live host`() = withLiveHost(isSystemBlurOn = true) {
+        start(isLive = true)
+
+        assertNull(liveHostToDraw)
+        assertEquals(UnderlaySource.SystemBlur, source)
+    }
+
+    @Test
+    fun `a new radius redraws the live host`() = withLiveHost {
+        start(isLive = true)
+        val reported = changes
+
+        setRadius(BlurRadius.ofPx(40f))
+
+        assertEquals(BlurRadius.ofPx(40f), radius)
+        assertEquals(reported + 1, changes)
+        assertTrue(blur.sigmas.isEmpty(), "the live host was blurred on the CPU side")
+    }
+
+    @Test
+    fun `a refresh leaves the live host alone`() = withLiveHost {
+        start(isLive = true)
+
+        recapture()
+
+        assertTrue(host.requests.isEmpty(), "a refresh captured the live host")
+    }
+
+    @Test
+    fun `release lets go of the live host`() = withLiveHost {
+        start(isLive = true)
+
+        release()
+
+        assertEquals(1, liveHost.discards)
+    }
+
     private fun UnderlayBackdrop.startShaped(area: BlurArea) = start(BlurRadius.ofPx(RADIUS_PX), isLive = false, area)
 
     private fun UnderlayBackdrop.start(isLive: Boolean = false) = start(BlurRadius.ofPx(RADIUS_PX), isLive, BlurArea.BehindWindow)
 
     private fun withBackdrop(isSystemBlurOn: Boolean = false, test: UnderlayBackdrop.() -> Unit) =
+        withBackdrop(isSystemBlurOn, liveHost = null, test)
+
+    private fun withLiveHost(isSystemBlurOn: Boolean = false, test: UnderlayBackdrop.() -> Unit) =
+        withBackdrop(isSystemBlurOn, liveHost, test)
+
+    private fun withBackdrop(isSystemBlurOn: Boolean, liveHost: FakeLiveHost?, test: UnderlayBackdrop.() -> Unit) =
         runTest(UnconfinedTestDispatcher()) {
             systemBlur.isEnabled = isSystemBlurOn
-            UnderlayBackdrop(systemBlur.factory, snapshot(), events.factory, onChange = { changes++ }).test()
+            lateinit var backdrop: UnderlayBackdrop
+            backdrop = UnderlayBackdrop(
+                systemBlur.factory,
+                snapshot(),
+                liveHost,
+                events.factory,
+                onChange = {
+                    changes++
+                    reportedSources += backdrop.source
+                },
+                onLiveHostDrawn = { liveHostDraws++ },
+            )
+            backdrop.test()
         }
 
-    private fun TestScope.snapshot() = HostSnapshot(host, blur, backgroundScope, onChange = { changes++ })
+    private fun TestScope.snapshot(): HostSnapshotFactory = { onChange -> HostSnapshot(host, blur, backgroundScope, onChange) }
 
     private companion object {
         const val RADIUS_PX = 16f
