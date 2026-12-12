@@ -132,9 +132,9 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 Подложка становится фоном View, радиус в пикселях. У `ViewUnderlay` есть `source`, `refresh()`,
 сеттеры и `remove()`, который возвращает старый фон; другой фон тоже снимает подложку.
 `cornerRadius` в пикселях и `noise` работают как `shape` и `noise` выше, только вместо композабла
-сама View. До окна View-`Dialog` или `PopupWindow` Underlay добраться не может, поэтому там
-`cornerRadius` всегда использует `Snapshot`. Вызывайте
-на главном потоке, на своей View, а не на `decorView` или шторке `BottomSheetDialog`. Подложка
+сама View. Чтобы View-`Dialog` получил `SystemBlur` под `cornerRadius`, передайте
+`overlayWindow = dialog.window`; у `PopupWindow` окна нет, там всегда `Snapshot`. Окно, в котором
+этой View нет, игнорируется. Вызывайте на главном потоке, на своей View, а не на `decorView` или шторке `BottomSheetDialog`. Подложка
 сохраняет outline и padding старого фона, так что `clipToOutline` скругляет её углы.
 `onSourceChange` не срабатывает раньше, чем `blurredUnderlay` вернёт управление, а `source` равен
 null, пока View не прикреплена к окну.

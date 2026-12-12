@@ -142,6 +142,7 @@ internal class UnderlayNode(
         controller?.bind(
             view = requireView(),
             activity = activity,
+            ownWindow = null,
             radius = blurRadiusInPx(),
             isLive = liveSnapshot,
             offsetInView = { requireLayoutCoordinates().positionInRoot() },

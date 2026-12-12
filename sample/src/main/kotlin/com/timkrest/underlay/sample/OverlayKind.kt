@@ -74,8 +74,8 @@ internal enum class HostedKind(
         hint = "View dialog",
         windows = "Own window · host window",
         explanation = "android.app.Dialog built from Views, the underlay on the card through View.blurredUnderlay " +
-            "with a corner radius. Underlay can't reach a View dialog's window to limit the system blur, so it " +
-            "shows the snapshot.",
+            "with a corner radius. The card is smaller than the dialog's window, and the system blur covers a " +
+            "whole window, so it shows the snapshot.",
         hasHostWindow = true,
     ),
 

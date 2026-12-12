@@ -131,8 +131,9 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 The underlay becomes the view's background, radius in pixels. `ViewUnderlay` exposes `source`,
 `refresh()`, setters and `remove()`, which restores the old background; another background takes
 the underlay off as well. `cornerRadius`, in pixels, and `noise` work as `shape` and `noise` above,
-with the view in place of the composable. Underlay can't reach the window of a View `Dialog` or a
-`PopupWindow`, so there a `cornerRadius` always uses `Snapshot`. Call it on the main thread, on
+with the view in place of the composable. A View `Dialog` needs `overlayWindow = dialog.window` for
+`SystemBlur` under a `cornerRadius`; a `PopupWindow` has no window to pass and always uses
+`Snapshot`. A window that doesn't hold the view is ignored. Call it on the main thread, on
 your own view, not a `decorView` or a `BottomSheetDialog` sheet. The underlay keeps the old background's outline and padding, so
 `clipToOutline` gives it rounded corners. `onSourceChange` never fires before `blurredUnderlay`
 returns, and `source` is null while the view is detached.

@@ -67,5 +67,6 @@ class UnderlayWindowsTest {
         view = LocalView.current,
         activity = LocalContext.current.findActivity(),
         windowManager = LocalContext.current.getSystemService<WindowManager>(),
+        ownWindow = null,
     )
 }

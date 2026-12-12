@@ -6,6 +6,7 @@ package com.timkrest.underlay
 
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.Window
 import androidx.annotation.ColorInt
 import androidx.annotation.MainThread
 import androidx.annotation.Px
@@ -105,6 +106,13 @@ public class ViewUnderlay internal constructor(
             drawable.noise = requireNoise(value)
         }
 
+    public var overlayWindow: Window? = null
+        set(value) {
+            if (value === field) return
+            field = value
+            rebind()
+        }
+
     public var onSourceChange: OnSourceChangeListener? = onSourceChange
 
     public val source: UnderlaySource? get() = binding?.controller?.source
@@ -146,10 +154,18 @@ public class ViewUnderlay internal constructor(
         controller.bind(
             view = view,
             activity = view.context.findActivity(),
+            ownWindow = overlayWindow,
             radius = BlurRadius.ofPx(blurRadius),
             isLive = liveSnapshot,
             clip = { drawable.clip },
         )
+    }
+
+    private fun rebind() {
+        if (binding == null) return
+
+        unbind()
+        bind()
     }
 
     private fun unbind() {

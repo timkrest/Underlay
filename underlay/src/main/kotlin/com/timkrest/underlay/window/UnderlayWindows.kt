@@ -17,7 +17,7 @@ internal class UnderlayWindows(val overlay: OverlayWindow?, val host: Window?) {
 
     companion object {
 
-        fun resolve(view: View, activity: Activity?, windowManager: WindowManager?): UnderlayWindows {
+        fun resolve(view: View, activity: Activity?, windowManager: WindowManager?, ownWindow: Window?): UnderlayWindows {
             val activityWindow = activity?.window
 
             if (view.rootView === activityWindow?.decorView) {
@@ -26,6 +26,7 @@ internal class UnderlayWindows(val overlay: OverlayWindow?, val host: Window?) {
             }
 
             val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+                ?: ownWindow?.takeIf { it.decorView === view.rootView }
             val overlay = when {
                 dialogWindow != null -> OverlayWindow.OfWindow(dialogWindow)
                 windowManager != null -> OverlayWindow.OfRootView(view.rootView, windowManager)

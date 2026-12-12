@@ -245,6 +245,32 @@ class ViewUnderlayTest {
         }
     }
 
+    @Test
+    fun aRoundedViewDialogWithItsWindowBlursUnderTheWindow() {
+        assumeTrue("the emulator has no cross-window blur", isCrossWindowBlurEnabled())
+        var window: Window? = null
+        showInDialog(
+            theme = android.R.style.Theme_Material_Panel,
+            configureWindow = { dialogWindow ->
+                window = dialogWindow
+                underlay.overlayWindow = dialogWindow
+            },
+            configureContent = { underlay.cornerRadius = CORNER_PX },
+        )
+
+        compose.awaitOrFail({ "no system blur under the rounded view, reported $reported" }) {
+            reported.lastOrNull() == UnderlaySource.SystemBlur
+        }
+
+        compose.runOnUiThread {
+            val attached = checkNotNull(window)
+            val background = attached.decorView.background
+            assertTrue(background is GradientDrawable, "the window background is $background")
+            assertEquals(CORNER_PX, background.cornerRadius)
+            assertEquals(0, attached.attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        }
+    }
+
     private fun awaitBackdrop() {
         compose.awaitOrFail({ "no backdrop under the view, reported $reported" }) {
             reported.lastOrNull()?.isBackdrop() == true

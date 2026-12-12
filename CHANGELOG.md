@@ -7,6 +7,11 @@ version.
 
 ## [Unreleased]
 
+### Added
+
+- `ViewUnderlay.overlayWindow`: pass `dialog.window` and a View `Dialog` with a `cornerRadius` gets
+  `SystemBlur` under its shape, as a Compose `Dialog` does.
+
 ## [0.6.0] - 2026-12-12
 
 ### Added

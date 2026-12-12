@@ -5,6 +5,7 @@ package com.timkrest.underlay
 import android.app.Activity
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.Window
 import android.view.WindowManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -66,13 +67,14 @@ internal class UnderlayController(
     fun bind(
         view: View,
         activity: Activity?,
+        ownWindow: Window?,
         radius: BlurRadius,
         isLive: Boolean,
         offsetInView: () -> Offset = { Offset.Zero },
         clip: () -> UnderlayClip? = { null },
     ) {
         val windowManager = view.context.getSystemService<WindowManager>()
-        val windows = UnderlayWindows.resolve(view, activity, windowManager)
+        val windows = UnderlayWindows.resolve(view, activity, windowManager, ownWindow)
         val host = windows.host
         val backdrop = UnderlayBackdrop(
             systemBlur = crossWindowBlurOrNull(windows.overlay, windowManager),
