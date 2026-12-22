@@ -209,6 +209,23 @@ class ViewUnderlayTest {
     }
 
     @Test
+    fun anAttachedViewHasItsSourceByTheFirstFrame() {
+        val content = showInDialog()
+        awaitBackdrop()
+        reported.clear()
+        val drawnWith = CopyOnWriteArrayList<String>()
+
+        compose.runOnUiThread {
+            installUnderlay(content)
+            content.viewTreeObserver.addOnDrawListener { drawnWith += "${underlay.source}" }
+        }
+        awaitBackdrop()
+
+        assertTrue(drawnWith.isNotEmpty(), "the new underlay was never drawn")
+        assertFalse("null" in drawnWith, "an unbound underlay drew the fallback: $drawnWith")
+    }
+
+    @Test
     fun removingDuringTheFirstCaptureStopsReports() {
         systemBlur.switchOff()
         val previous = ColorDrawable(Color.Blue.toArgb())

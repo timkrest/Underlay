@@ -11,6 +11,7 @@ import androidx.annotation.ColorInt
 import androidx.annotation.MainThread
 import androidx.annotation.Px
 import androidx.compose.ui.platform.AndroidUiDispatcher
+import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.blur.SnapshotBlur
 import com.timkrest.underlay.window.findActivity
@@ -120,7 +121,7 @@ public class ViewUnderlay internal constructor(
         view.setTag(R.id.underlay_view_underlay, this)
         view.background = drawable
         view.addOnAttachStateChangeListener(attachListener)
-        if (view.isAttachedToWindow) view.post(::bind)
+        if (view.isAttachedToWindow) view.doOnPreDraw { bind() }
     }
 
     public fun refresh() {

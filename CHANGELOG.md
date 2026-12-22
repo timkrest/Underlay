@@ -18,6 +18,10 @@ version.
   the host on every frame.
 - A new `onSourceChange` or `blurRadius` under `SystemBlur` no longer redraws the composable.
 
+### Fixed
+
+- `View.blurredUnderlay` on a view already on screen drew `fallback` for one frame.
+
 ## [0.8.0] - 2026-12-12
 
 ### Changed
