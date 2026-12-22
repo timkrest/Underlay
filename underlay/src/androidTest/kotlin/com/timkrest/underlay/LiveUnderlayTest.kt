@@ -5,6 +5,7 @@ package com.timkrest.underlay
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Handler
@@ -44,7 +45,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import androidx.core.graphics.createBitmap
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -55,6 +58,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -140,19 +144,77 @@ class LiveUnderlayTest {
     }
 
     @Test
-    fun aRoundedLiveUnderlayBlursTheHostRightUnderIt() {
-        val hostWidth = showHalvedHost()
-        val underlay = showRoundedUnderlayOnTheRight(hostWidth)
+    fun aLiveUnderlayFollowsAHostThatNeverStopsDrawing() {
+        val square = showViewHost()
+        showInPopupWindow()
+        awaitTheLiveHost()
+        awaitBackdropOf(HOST)
+
+        whileRedrawingEveryFrame(square) {
+            SystemClock.sleep(SETTLE_MILLIS)
+            compose.runOnUiThread { (square.parent as View).setBackgroundColor(Color.Green.toArgb()) }
+            awaitBackdropOf(Color.Green)
+        }
+    }
+
+    @Test
+    fun aRoundedLiveUnderlayBlursTheHostRightUnderIt() = assertARoundedUnderlayBlursTheHostRightUnderIt(liveSnapshot = true)
+
+    @Test
+    fun aRoundedSnapshotBlursTheHostRightUnderIt() = assertARoundedUnderlayBlursTheHostRightUnderIt(liveSnapshot = false)
+
+    @Test
+    fun aMovedLiveUnderlayShowsTheHostUnderItsNewPlace() {
+        showHalvedHost()
+        val popup = showInPopupWindow()
         awaitTheLiveHost()
 
-        val blurredHost = RIGHT_HALF.tinted(TINT)
-        compose.awaitOrFail({ "no $blurredHost backdrop at the centre, ${backdropState()}" }) {
-            screenshot().colorAt(underlay.centerOnScreen()).matches(blurredHost)
-        }
-        val (left, top) = compose.runOnUiThread { IntArray(2).also(underlay::getLocationOnScreen) }
-        val inTheCorner = screenshot().colorAt(Offset(left + CORNER_INSET_PX, top + CORNER_INSET_PX))
-        assertTrue(inTheCorner.matches(BEHIND_THE_BACKDROP), "the corner outside the clip shows $inTheCorner")
+        compose.runOnUiThread { popup.update(-compose.activity.window.decorView.width / 4, 0, CONTENT_PX, CONTENT_PX) }
+        awaitBackdropOf(HOST)
+
+        compose.runOnUiThread { popup.update(compose.activity.window.decorView.width / 4, 0, CONTENT_PX, CONTENT_PX) }
+        awaitBackdropOf(RIGHT_HALF)
     }
+
+    @Test
+    fun anOverlayRedrawingOverAStillHostKeepsItsRecording() {
+        showViewHost()
+        val recordings = countHostRecordings()
+        showInPopupWindow()
+        awaitTheLiveHost()
+        awaitBackdropOf(HOST)
+        SystemClock.sleep(SETTLE_MILLIS)
+        val recorded = recordings.get()
+
+        moveEveryFrame {}
+
+        assertEquals(recorded, recordings.get(), "the host was recorded again without drawing")
+        assertTrue(recorded > 0, "the host was never recorded")
+    }
+
+    @Test
+    fun aComposeOverlayRecordsTheHostOnTheGpu() {
+        val recordings = countHostRecordings()
+
+        compose.setContent {
+            Box(Modifier.fillMaxSize().background(HOST))
+            Popup {
+                Box(
+                    Modifier
+                        .size(BACKDROP_SIZE)
+                        .blurredUnderlay(16.dp, TINT, FALLBACK, liveSnapshot = true, onSourceChange = { reported += it }),
+                )
+            }
+        }
+
+        compose.awaitOrFail({ "the host was never recorded, reported $reported" }) { recordings.get() > 0 }
+    }
+
+    @Test
+    fun aLiveUnderlayComesBackFromTheBackground() = assertTheBackdropComesBackFromTheBackground(liveSnapshot = true)
+
+    @Test
+    fun aSnapshotComesBackFromTheBackground() = assertTheBackdropComesBackFromTheBackground(liveSnapshot = false)
 
     @Test
     fun aStillHostUnderALiveUnderlayGoesQuiet() {
@@ -203,6 +265,35 @@ class LiveUnderlayTest {
         awaitTheCapture()
     }
 
+    private fun assertTheBackdropComesBackFromTheBackground(liveSnapshot: Boolean) {
+        val underlay = showRoundedUnderlayOnTheRight(showHalvedHost(), liveSnapshot)
+        val blurredHost = RIGHT_HALF.tinted(TINT)
+        fun awaitTheBlurredHost(moment: String) = compose.awaitOrFail({ "no $blurredHost backdrop $moment" }) {
+            screenshot().colorAt(underlay.centerOnScreen()).matches(blurredHost)
+        }
+        awaitTheBlurredHost("before leaving")
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        SystemClock.sleep(SETTLE_MILLIS)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        awaitTheBlurredHost("after coming back")
+    }
+
+    private fun assertARoundedUnderlayBlursTheHostRightUnderIt(liveSnapshot: Boolean) {
+        val hostWidth = showHalvedHost()
+        val underlay = showRoundedUnderlayOnTheRight(hostWidth, liveSnapshot)
+        if (liveSnapshot) awaitTheLiveHost() else awaitTheCapture()
+
+        val blurredHost = RIGHT_HALF.tinted(TINT)
+        compose.awaitOrFail({ "no $blurredHost backdrop at the centre, ${backdropState()}" }) {
+            screenshot().colorAt(underlay.centerOnScreen()).matches(blurredHost)
+        }
+        val (left, top) = compose.runOnUiThread { IntArray(2).also(underlay::getLocationOnScreen) }
+        val inTheCorner = screenshot().colorAt(Offset(left + CORNER_INSET_PX, top + CORNER_INSET_PX))
+        assertTrue(inTheCorner.matches(BEHIND_THE_BACKDROP), "the corner outside the clip shows $inTheCorner")
+    }
+
     private fun assertTheLiveHostFollowsTheHost(show: () -> Unit) {
         compose.setContent { Box(Modifier.fillMaxSize().background(hostColor)) }
         compose.waitForIdle()
@@ -225,6 +316,22 @@ class LiveUnderlayTest {
         awaitTheCapture()
         compose.awaitOrFail({ "no backdrop over a host with a surface, ${backdropState()}" }) {
             screenshot().colorAt(overlay.centerOnScreen()).matches(HOST.tinted(TINT))
+        }
+    }
+
+    private fun whileRedrawingEveryFrame(view: View, assertion: () -> Unit) {
+        val choreographer = compose.runOnUiThread { Choreographer.getInstance() }
+        val redraw = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                view.invalidate()
+                choreographer.postFrameCallback(this)
+            }
+        }
+        compose.runOnUiThread { choreographer.postFrameCallback(redraw) }
+        try {
+            assertion()
+        } finally {
+            compose.runOnUiThread { choreographer.removeFrameCallback(redraw) }
         }
     }
 
@@ -346,7 +453,7 @@ class LiveUnderlayTest {
         return compose.runOnUiThread { compose.activity.window.decorView.width }
     }
 
-    private fun showRoundedUnderlayOnTheRight(hostWidth: Int): View = compose.runOnUiThread {
+    private fun showRoundedUnderlayOnTheRight(hostWidth: Int, liveSnapshot: Boolean): View = compose.runOnUiThread {
         val activity = compose.activity
         val size = hostWidth / UNDERLAYS_ACROSS_THE_HOST
         val popupWidth = hostWidth * POPUP_SHARE_OF_THE_HOST_WIDTH
@@ -360,7 +467,7 @@ class LiveUnderlayTest {
             blurRadius = BLUR_PX,
             tint = TINT.toArgb(),
             fallback = FALLBACK.toArgb(),
-            liveSnapshot = true,
+            liveSnapshot = liveSnapshot,
             onSourceChange = { reported += it },
         ).cornerRadius = size / CORNER_RADII_ACROSS_THE_UNDERLAY
         val popup = PopupWindow(content, popupWidth.toInt(), size * 2)
@@ -369,21 +476,28 @@ class LiveUnderlayTest {
         underlay
     }
 
-    private fun addToTheHost(square: View, view: (Context) -> View) {
-        compose.runOnUiThread {
-            val host = square.parent as ViewGroup
-            host.addView(view(compose.activity), FrameLayout.LayoutParams(SURFACE_PX, SURFACE_PX, Gravity.BOTTOM))
-        }
+    private fun addToTheHost(square: View, view: (Context) -> View): View = compose.runOnUiThread {
+        val host = square.parent as ViewGroup
+        view(compose.activity).also { host.addView(it, FrameLayout.LayoutParams(SURFACE_PX, SURFACE_PX, Gravity.BOTTOM)) }
     }
 
-    private fun showInPopupWindow() {
+    private fun countHostRecordings(): AtomicInteger {
+        val recordings = AtomicInteger()
         compose.runOnUiThread {
-            val content = FrameLayout(compose.activity)
-            installUnderlay(content)
-            val popup = PopupWindow(content, CONTENT_PX, CONTENT_PX)
-            popup.showAtLocation(compose.activity.window.decorView, Gravity.CENTER, 0, 0)
-            dismiss = popup::dismiss
+            val decorView = compose.activity.window.decorView
+            decorView.overlay.add(RecordingCounter(decorView, recordings))
         }
+
+        return recordings
+    }
+
+    private fun showInPopupWindow(): PopupWindow = compose.runOnUiThread {
+        val content = FrameLayout(compose.activity)
+        installUnderlay(content)
+        val popup = PopupWindow(content, CONTENT_PX, CONTENT_PX)
+        popup.showAtLocation(compose.activity.window.decorView, Gravity.CENTER, 0, 0)
+        dismiss = popup::dismiss
+        popup
     }
 
     private fun showInDialog() {
@@ -403,7 +517,7 @@ class LiveUnderlayTest {
     private fun installUnderlay(content: View) {
         overlay = content
         content.blurredUnderlay(
-            blurRadius = 0f,
+            blurRadius = BLUR_PX,
             tint = TINT.toArgb(),
             fallback = FALLBACK.toArgb(),
             liveSnapshot = true,
@@ -477,6 +591,15 @@ class LiveUnderlayTest {
         const val POPUP_SHARE_OF_THE_HOST_WIDTH = 0.75f
         const val CORNER_RADII_ACROSS_THE_UNDERLAY = 3f
         const val CORNER_INSET_PX = 2f
+    }
+}
+
+private class RecordingCounter(private val host: View, private val recordings: AtomicInteger) :
+    ColorDrawable(android.graphics.Color.TRANSPARENT) {
+
+    override fun draw(canvas: Canvas) {
+        val isDownscaled = canvas.width < host.width
+        if (isDownscaled) recordings.incrementAndGet()
     }
 }
 

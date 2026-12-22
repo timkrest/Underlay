@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.AndroidUiDispatcher
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.blur.SnapshotBlur
 import com.timkrest.underlay.window.findActivity
-import com.timkrest.underlay.window.sharedGraphicsContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -143,7 +142,7 @@ public class ViewUnderlay internal constructor(
 
         val scope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
         val controller = UnderlayController(
-            blur = SnapshotBlur.bestAvailable { view.sharedGraphicsContext() },
+            blur = SnapshotBlur.bestFor(view),
             scope = scope,
             onSourceChange = ::onSourceReported,
             onRedraw = drawable::invalidateSelf,

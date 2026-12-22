@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.backdrop
 
-import androidx.compose.ui.graphics.ImageBitmap
 import com.timkrest.underlay.UnderlaySource
+import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshotFactory
 import com.timkrest.underlay.snapshot.LiveHost
 
@@ -33,7 +33,7 @@ internal class UnderlayBackdrop(
     private val snapshot = snapshot?.invoke(::onSnapshotChange)
     private val hostEvents = hostEvents?.invoke(::startOver, ::onHostDrawn)
 
-    val image: ImageBitmap? get() = snapshot?.image
+    val image: HostImage? get() = snapshot?.image
 
     val liveHostToDraw: LiveHost? get() = liveHost?.takeIf { drawsHostLive }
 
@@ -139,7 +139,13 @@ internal class UnderlayBackdrop(
     private fun onHostDrawn() {
         if (isReleased) return
 
-        if (hostDrawing == HostDrawing.Live) onLiveHostDrawn() else snapshot?.captureWhenIdle(radius.snapshotSigma)
+        if (hostDrawing != HostDrawing.Live) {
+            snapshot?.captureWhenIdle(radius.snapshotSigma)
+            return
+        }
+
+        liveHost?.markStale()
+        onLiveHostDrawn()
     }
 
     private fun onSnapshotChange() {
@@ -156,6 +162,7 @@ internal class UnderlayBackdrop(
 
     private fun drawHostLive() {
         hostDrawing = HostDrawing.Live
+        liveHost?.markStale()
         snapshot?.discard()
     }
 

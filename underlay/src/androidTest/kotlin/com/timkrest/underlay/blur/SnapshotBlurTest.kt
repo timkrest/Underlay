@@ -2,47 +2,138 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.blur
 
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.GraphicsContext
-import androidx.compose.ui.platform.LocalGraphicsContext
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Picture
+import android.graphics.Rect
+import android.os.Build
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.timkrest.underlay.halves
 import com.timkrest.underlay.pixelAt
-import kotlinx.coroutines.Dispatchers
+import com.timkrest.underlay.snapshot.CaptureScale
+import com.timkrest.underlay.snapshot.HostImage
 import kotlinx.coroutines.runBlocking
-import org.junit.Rule
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class SnapshotBlurTest {
 
-    @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
+    @Test
+    fun theCpuBlendsTheSeamBetweenTwoHalves() {
+        val seam = BoxBlurOnCpu().imageOf(halves(), SIGMA).onSoftwareCanvas().pixelAt(SEAM_PX, CENTER_PX)
+
+        assertTrue(seam.isMixed(), "the seam was not mixed: $seam")
+    }
 
     @Test
-    fun theSeamBetweenTwoHalvesBlends() {
-        lateinit var graphicsContext: GraphicsContext
-        compose.setContent { graphicsContext = LocalGraphicsContext.current }
-        compose.waitForIdle()
+    fun theGpuBlendsTheSeamBetweenTwoHalves() {
+        val seam = blurOnGpu().imageOf(halves(), SIGMA).onHardwareCanvas().pixelAt(SEAM_PX, CENTER_PX)
 
-        val blurred = runBlocking(Dispatchers.Main) {
-            val blur = SnapshotBlur.bestAvailable { graphicsContext }
-            try {
-                blur.blur(halves(), SIGMA)
-            } finally {
-                blur.release()
-            }
-        }
+        assertTrue(seam.isMixed(), "the seam was not mixed: $seam")
+    }
 
-        val seam = blurred.pixelAt(blurred.width / 2, blurred.height / 2)
-        assertTrue(seam.red in MIXED && seam.blue in MIXED, "the seam was not mixed: $seam")
+    @Test
+    fun aSoftwareCanvasGetsTheGpuSnapshotBlurred() {
+        val seam = blurOnGpu().imageOf(halves(), SIGMA).onSoftwareCanvas().pixelAt(SEAM_PX, CENTER_PX)
+
+        assertTrue(seam.isMixed(), "the seam was not mixed: $seam")
+    }
+
+    @Test
+    fun withoutARadiusTheCpuKeepsTheCaptureSharp() {
+        val besideTheSeam = BoxBlurOnCpu().imageOf(halves(), sigma = 0f).onSoftwareCanvas().pixelAt(BESIDE_THE_SEAM_PX, CENTER_PX)
+
+        assertEquals(Color.Blue, besideTheSeam)
+    }
+
+    @Test
+    fun withoutARadiusTheGpuKeepsTheCaptureSharp() {
+        val besideTheSeam = blurOnGpu().imageOf(halves(), sigma = 0f).onHardwareCanvas().pixelAt(BESIDE_THE_SEAM_PX, CENTER_PX)
+
+        assertEquals(Color.Blue, besideTheSeam)
+    }
+
+    @Test
+    fun aNewRadiusReblursTheSameCaptureOnTheGpu() {
+        val blur = blurOnGpu()
+        val capture = halves()
+
+        val sharp = blur.imageOf(capture, WEAKER_SIGMA).onHardwareCanvas().pixelAt(BESIDE_THE_SEAM_PX, CENTER_PX)
+        val soft = blur.imageOf(capture, SIGMA).onHardwareCanvas().pixelAt(BESIDE_THE_SEAM_PX, CENTER_PX)
+
+        assertTrue(soft.red - sharp.red > NOTICEABLE, "a wider blur brought no more red over: $sharp, then $soft")
+    }
+
+    @Test
+    fun aNewCaptureReplacesTheOneOnTheGpu() {
+        val blur = blurOnGpu()
+        blur.imageOf(halves(), SIGMA).onHardwareCanvas()
+
+        val shown = blur.imageOf(filledWith(Color.Green), SIGMA).onHardwareCanvas().pixelAt(CENTER_PX, CENTER_PX)
+
+        assertEquals(Color.Green, shown)
+    }
+
+    @Test
+    fun aClearedCacheDrawsAgainOnTheGpu() {
+        val blur = blurOnGpu()
+        val image = blur.imageOf(filledWith(Color.Green), SIGMA)
+        image.onHardwareCanvas()
+
+        blur.clearCache()
+
+        assertEquals(Color.Green, image.onHardwareCanvas().pixelAt(CENTER_PX, CENTER_PX))
+    }
+
+    private fun blurOnGpu(): SnapshotBlur {
+        assumeTrue("RenderEffect arrives in API 31", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        return BlurOnGpu()
+    }
+
+    private fun SnapshotBlur.imageOf(capture: ImageBitmap, sigma: Float): HostImage = runBlocking { blur(capture, sigma) }
+
+    private fun HostImage.onSoftwareCanvas(): ImageBitmap =
+        createBitmap(VIEW_PX, VIEW_PX).also { drawOver(Canvas(it)) }.asImageBitmap()
+
+    private fun HostImage.onHardwareCanvas(): ImageBitmap = Bitmap.createBitmap(DrawnOnTheGpu { drawOver(it) }).asImageBitmap()
+
+    private fun HostImage.drawOver(canvas: Canvas) =
+        draw(canvas, Rect(0, 0, VIEW_PX, VIEW_PX), clip = null, IntOffset.Zero, colorFilter = null, OPAQUE)
+
+    private fun filledWith(color: Color): ImageBitmap =
+        createBitmap(CAPTURE_PX, CAPTURE_PX).also { Canvas(it).drawRGB(0, (color.green * OPAQUE).toInt(), 0) }.asImageBitmap()
+
+    private fun Color.isMixed(): Boolean = red in MIXED && blue in MIXED
+
+    private class DrawnOnTheGpu(private val drawContent: (Canvas) -> Unit) : Picture() {
+
+        override fun getWidth(): Int = VIEW_PX
+
+        override fun getHeight(): Int = VIEW_PX
+
+        override fun requiresHardwareAcceleration(): Boolean = true
+
+        override fun draw(canvas: Canvas) = drawContent(canvas)
     }
 
     private companion object {
         const val SIGMA = 8f
+        const val WEAKER_SIGMA = 2f
+        const val CAPTURE_PX = 64
+        const val NOTICEABLE = 0.1f
+        val VIEW_PX = CaptureScale.hostPixels(CAPTURE_PX)
+        val CENTER_PX = VIEW_PX / 2
+        val SEAM_PX = VIEW_PX / 2
+        val BESIDE_THE_SEAM_PX = SEAM_PX + CaptureScale.hostPixels(3)
         val MIXED = 0.15f..0.85f
     }
 }

@@ -13,6 +13,8 @@ internal interface LiveHost {
 
     val isDrawable: Boolean
 
+    fun markStale()
+
     fun draw(
         canvas: Canvas,
         area: Rect,

@@ -3,23 +3,22 @@
 package com.timkrest.underlay.blur
 
 import android.os.Build
-import androidx.compose.ui.graphics.GraphicsContext
+import android.view.View
 import androidx.compose.ui.graphics.ImageBitmap
+import com.timkrest.underlay.snapshot.HostImage
 
 internal interface SnapshotBlur {
 
-    suspend fun blur(capture: ImageBitmap, sigma: Float): ImageBitmap
+    suspend fun blur(capture: ImageBitmap, sigma: Float): HostImage
 
     fun clearCache()
 
-    fun release()
-
     companion object {
 
-        fun bestAvailable(graphicsContext: () -> GraphicsContext?): SnapshotBlur {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return BoxBlurOnCpu()
+        fun bestFor(overlay: View): SnapshotBlur {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !overlay.isHardwareAccelerated) return BoxBlurOnCpu()
 
-            return graphicsContext()?.let(::BlurEffectOnGpu) ?: BoxBlurOnCpu()
+            return BlurOnGpu()
         }
     }
 }

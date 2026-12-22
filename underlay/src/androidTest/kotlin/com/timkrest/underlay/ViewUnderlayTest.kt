@@ -85,6 +85,20 @@ class ViewUnderlayTest {
     }
 
     @Test
+    fun aViewOnASoftwareLayerDrawsTheHost() {
+        systemBlur.switchOff()
+
+        val content = showInDialog(configureContent = { view ->
+            view.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            underlay.blurRadius = BLUR_PX
+        })
+
+        compose.awaitOrFail({ "no host behind the software layer, reported $reported" }) {
+            screenshot().colorAt(content.centerOnScreen()).matches(HOST.tinted(TINT))
+        }
+    }
+
+    @Test
     fun aSecureHostStaysOutOfAnInsecureOverlay() {
         systemBlur.switchOff()
         compose.runOnUiThread { compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
@@ -348,5 +362,6 @@ class ViewUnderlayTest {
         const val OWN_BLUR_RADIUS_PX = 19
         const val SETTLE_MILLIS = 500L
         const val CORNER_PX = 32f
+        const val BLUR_PX = 16f
     }
 }

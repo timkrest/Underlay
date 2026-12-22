@@ -6,17 +6,14 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Path
 import android.graphics.Rect
-import android.graphics.RenderEffect
 import android.graphics.RenderNode
-import android.graphics.Shader
 import android.os.Build
 import android.view.View
 import android.view.Window
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.unit.IntOffset
-import androidx.core.graphics.withClip
 import com.timkrest.underlay.backdrop.BlurRadius
-import com.timkrest.underlay.blur.OPAQUE
+import com.timkrest.underlay.blur.BlurredNode
 import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.LiveHost
 import kotlin.math.ceil
@@ -34,12 +31,15 @@ internal fun liveHostOrNull(host: Window?, overlay: View, mayShowHost: () -> Boo
 private class RenderNodeLiveHost(private val decorView: View, private val mayShowHost: () -> Boolean) : LiveHost {
 
     private val hostContent = RenderNode("UnderlayHostContent")
-    private val blurredHost = RenderNode("UnderlayBlurredHost")
-    private val blurredRegion = Rect()
-    private var effectRadius = BlurRadius.None
-    private var effectColorFilter: ColorFilter? = null
+    private val blurredHost = BlurredNode()
+    private val regionUnderOverlay = Rect()
+    private var isStale = true
 
     override val isDrawable: Boolean get() = mayShowHost() && decorView.isDrawable()
+
+    override fun markStale() {
+        isStale = true
+    }
 
     override fun draw(
         canvas: Canvas,
@@ -51,20 +51,23 @@ private class RenderNodeLiveHost(private val decorView: View, private val maySho
         alpha: Int,
     ) {
         val hostHasUndrawnChanges = decorView.isDirty
-        if (hostHasUndrawnChanges) decorView.invalidate() else recordHostContent()
-        if (!hostContent.hasDisplayList() || !placeBlurredRegionUnder(area, originInHost, radius)) return
-
-        recordBlurredHost(radius, colorFilter, alpha)
-        canvas.withClip(area) {
-            if (clip != null) clipPath(clip)
-            translate(-originInHost.x.toFloat(), -originInHost.y.toFloat())
-            scale(HOST_PIXELS_PER_NODE_PIXEL.toFloat(), HOST_PIXELS_PER_NODE_PIXEL.toFloat())
-            drawRenderNode(blurredHost)
+        if (hostHasUndrawnChanges) {
+            decorView.invalidate()
+        } else if (isStale || !hostContent.hasDisplayList()) {
+            recordHostContent()
         }
+        if (!hostContent.hasDisplayList() || !placeRegionUnder(area, originInHost, radius)) return
+
+        if (isStale || !blurredHost.isRecordedOver(regionUnderOverlay)) {
+            blurredHost.record(regionUnderOverlay) { drawRenderNode(hostContent) }
+        }
+        isStale = false
+        blurredHost.setEffect(radius.snapshotSigma, colorFilter)
+        blurredHost.draw(canvas, area, clip, originInHost, alpha)
     }
 
     override fun discard() {
-        blurredHost.discardDisplayList()
+        blurredHost.discard()
         hostContent.discardDisplayList()
     }
 
@@ -79,42 +82,15 @@ private class RenderNodeLiveHost(private val decorView: View, private val maySho
         hostContent.endRecording()
     }
 
-    private fun placeBlurredRegionUnder(area: Rect, originInHost: IntOffset, radius: BlurRadius): Boolean {
+    private fun placeRegionUnder(area: Rect, originInHost: IntOffset, radius: BlurRadius): Boolean {
         val reach = ceil(radius.snapshotSigma * BLUR_REACH_IN_SIGMAS).toInt()
-        blurredRegion.set(
+        regionUnderOverlay.set(
             (originInHost.x + area.left).floorDiv(HOST_PIXELS_PER_NODE_PIXEL) - reach,
             (originInHost.y + area.top).floorDiv(HOST_PIXELS_PER_NODE_PIXEL) - reach,
             (originInHost.x + area.right).ceilDiv(HOST_PIXELS_PER_NODE_PIXEL) + reach,
             (originInHost.y + area.bottom).ceilDiv(HOST_PIXELS_PER_NODE_PIXEL) + reach,
         )
-        if (!blurredRegion.intersect(0, 0, hostContent.width, hostContent.height)) return false
-
-        blurredHost.setPosition(blurredRegion)
-        return true
-    }
-
-    private fun recordBlurredHost(radius: BlurRadius, colorFilter: ColorFilter?, alpha: Int) {
-        if (radius != effectRadius || colorFilter !== effectColorFilter) {
-            effectRadius = radius
-            effectColorFilter = colorFilter
-            blurredHost.setRenderEffect(effectOf(radius, colorFilter))
-        }
-        blurredHost.setAlpha(alpha / OPAQUE.toFloat())
-        val recording = blurredHost.beginRecording()
-        recording.translate(-blurredRegion.left.toFloat(), -blurredRegion.top.toFloat())
-        recording.drawRenderNode(hostContent)
-        blurredHost.endRecording()
-    }
-
-    private fun effectOf(radius: BlurRadius, colorFilter: ColorFilter?): RenderEffect? {
-        val radiusPx = radius.snapshotPx
-        val blur = if (radiusPx > 0f) RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP) else null
-
-        return when {
-            colorFilter == null -> blur
-            blur == null -> RenderEffect.createColorFilterEffect(colorFilter)
-            else -> RenderEffect.createColorFilterEffect(colorFilter, blur)
-        }
+        return regionUnderOverlay.intersect(0, 0, hostContent.width, hostContent.height)
     }
 }
 

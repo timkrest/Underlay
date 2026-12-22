@@ -128,7 +128,7 @@ result is going to be blurry anyway, and a 4× downscale takes 94% of the pixels
 
 The blur itself depends on the API level:
 
-- On API 31+ it's a `GraphicsLayer` with a `BlurEffect`, i.e. `RenderEffect` on the GPU. Same
+- On API 31+ it's a `RenderNode` with a `RenderEffect`, so the GPU blurs it. Same
   API 31 the system blur needs, and this is the path that picks up the devices where the system
   refused: battery saver switches off cross-window blur, but it leaves a `RenderEffect` inside your
   own window alone.

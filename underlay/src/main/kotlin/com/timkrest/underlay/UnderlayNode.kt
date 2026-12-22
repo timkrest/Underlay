@@ -19,7 +19,6 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireDensity
-import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.node.requireView
@@ -59,7 +58,7 @@ internal class UnderlayNode(
 
     override fun onAttach() {
         controller = UnderlayController(
-            blur = SnapshotBlur.bestAvailable { requireGraphicsContext() },
+            blur = SnapshotBlur.bestFor(requireView()),
             scope = coroutineScope,
             onSourceChange = ::onSourceReported,
             onRedraw = ::redraw,

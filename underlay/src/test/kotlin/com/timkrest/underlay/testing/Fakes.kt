@@ -19,10 +19,11 @@ import com.timkrest.underlay.backdrop.SystemBlurBehind
 import com.timkrest.underlay.backdrop.SystemBlurFactory
 import com.timkrest.underlay.blur.SnapshotBlur
 import com.timkrest.underlay.snapshot.HostCapture
+import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.LiveHost
 import kotlinx.coroutines.CompletableDeferred
 
-internal open class FakeImage(private val name: String) : ImageBitmap {
+internal class FakeImage(private val name: String) : ImageBitmap {
     override val width: Int = 4
     override val height: Int = 4
     override val colorSpace: ColorSpace = ColorSpaces.Srgb
@@ -44,7 +45,12 @@ internal open class FakeImage(private val name: String) : ImageBitmap {
     override fun toString(): String = name
 }
 
-internal class BlurredImage(val capture: ImageBitmap, val sigma: Float) : FakeImage("$capture blurred at $sigma")
+internal class BlurredImage(val capture: ImageBitmap, val sigma: Float) : HostImage {
+
+    override fun draw(canvas: Canvas, area: Rect, clip: Path?, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) = Unit
+
+    override fun toString(): String = "$capture blurred at $sigma"
+}
 
 internal class FakeHostCapture : HostCapture {
 
@@ -72,7 +78,7 @@ internal class FakeSnapshotBlur : SnapshotBlur {
     var runsOutOfMemory = false
     private val pending = mutableListOf<CompletableDeferred<Unit>>()
 
-    override suspend fun blur(capture: ImageBitmap, sigma: Float): ImageBitmap {
+    override suspend fun blur(capture: ImageBitmap, sigma: Float): HostImage {
         sigmas += sigma
         if (runsOutOfMemory) throw OutOfMemoryError()
         if (isSuspending) CompletableDeferred<Unit>().also { pending += it }.await()
@@ -88,8 +94,6 @@ internal class FakeSnapshotBlur : SnapshotBlur {
     override fun clearCache() {
         cacheClears++
     }
-
-    override fun release() = Unit
 }
 
 internal class FakeSystemBlur(var isEnabled: Boolean) : SystemBlurBehind {
@@ -171,6 +175,11 @@ internal class FakeLiveHost(override var isDrawable: Boolean) : LiveHost {
 
     var discards = 0
         private set
+    var isStale = false
+
+    override fun markStale() {
+        isStale = true
+    }
 
     override fun draw(
         canvas: Canvas,

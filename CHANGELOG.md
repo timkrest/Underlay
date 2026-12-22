@@ -9,6 +9,10 @@ version.
 
 ### Changed
 
+- On API 31+ a `Snapshot` is blurred as the overlay draws it. A new `blurRadius` shows in the same
+  frame and no longer renders a bitmap on the main thread.
+- On API 31+ a live `Snapshot` records and blurs the host again only after the host has drawn, not
+  every time the overlay redraws.
 - Below API 31 the snapshot blur takes less than half the time, with the same result.
 
 ## [0.8.0] - 2026-12-12

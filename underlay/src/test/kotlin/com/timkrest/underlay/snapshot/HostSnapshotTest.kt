@@ -15,7 +15,6 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HostSnapshotTest {
@@ -136,15 +135,6 @@ class HostSnapshotTest {
         blur.finishPending()
 
         assertEquals(2, host.requests.size)
-    }
-
-    @Test
-    fun `no radius draws the capture as is`() = withSnapshot { snapshot ->
-        snapshot.capture(sigma = 0f)
-        val captured = host.landNext()
-
-        assertSame(captured, snapshot.image)
-        assertTrue(blur.sigmas.isEmpty())
     }
 
     @Test

@@ -128,7 +128,7 @@ IllegalArgumentException: Software rendering doesn't support hardware bitmaps
 
 Сам блюр зависит от уровня API:
 
-- на API 31+ это `GraphicsLayer` с `BlurEffect`, то есть `RenderEffect` на GPU. Тот же API 31, что
+- на API 31+ это `RenderNode` с `RenderEffect`, то есть размывает GPU. Тот же API 31, что
   нужен системному блюру, и именно сюда попадают устройства, где система отказалась:
   энергосбережение гасит межоконный блюр, а `RenderEffect` внутри своего окна не трогает;
 - ниже — три box-прохода на `Dispatchers.Default`. Три прохода дают приличное приближение

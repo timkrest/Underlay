@@ -40,15 +40,23 @@ API 31+ and with three box-blur passes on `Dispatchers.Default` below. Until the
 only the tint is drawn; the first snapshot fades in over 200 ms. A failed recapture keeps the old
 snapshot unless the host has resized.
 
+On API 31+ the overlay blurs the copy as it draws it: the copy is recorded once into a `RenderNode`,
+and a new radius only replaces the node's effect. The platform keeps the blurred result until the
+radius, the copy or the visible area changes, except on Qualcomm OpenGL drivers older than 571,
+where every overlay frame blurs again. A software canvas, such as `View.drawToBitmap` or a view with
+`LAYER_TYPE_SOFTWARE`, can't draw a `RenderNode` and gets the box blur, computed once per copy and
+radius on the thread that draws.
+
 A live snapshot on API 31+ is not a copy. The overlay records the host's decor view at a quarter of
 its size into a `RenderNode`, which keeps references to the host's own render nodes, and draws it
 through a second node that carries the `RenderEffect` blur and covers only the overlay's area plus
-three sigmas, as far as the blur reaches. It redraws in the frame after each host frame. The host
-is recorded only while it has nothing left to draw (`View.isDirty` is false), so the overlay never
+three sigmas, as far as the blur reaches. It redraws in the frame after each host frame, and an
+overlay that redraws over a still host reuses the last recording and its blur. The host is recorded
+only while it has nothing left to draw (`View.isDirty` is false), so the overlay never
 records a view the host has yet to record itself; otherwise the previous recording is drawn again.
 Its nodes are shared with the host, so the overlay's renderer can apply a change the host has made
 but not drawn yet, and the host would then not repaint that area; the overlay invalidates the host
-decor in that case, and the host repaints its whole window. A host that holds a `SurfaceView`,
+decor in that case, and the host repaints its whole window. A host with a visible `SurfaceView`,
 `TextureView` or `WebView`, whose pixels are not in the render nodes, a secure host under an
 insecure overlay, and an overlay window without hardware acceleration are captured as above. A
 single software draw of a live overlay, such as `View.drawToBitmap`, gets only the tint. The host

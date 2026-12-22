@@ -12,7 +12,6 @@ import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -21,6 +20,7 @@ import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.backdrop.UnderlayBackdrop
 import com.timkrest.underlay.blur.SnapshotBlur
+import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshot
 import com.timkrest.underlay.snapshot.OriginInHost
 import com.timkrest.underlay.window.DecorViewEvents
@@ -63,20 +63,20 @@ internal class UnderlayController(
     var source: UnderlaySource? = null
         private set
 
-    val snapshot: ImageBitmap? get() = bound?.backdrop?.image
+    val snapshot: HostImage? get() = bound?.backdrop?.image
 
-    val snapshotAlpha: Float get() = fader.alpha
+    fun drawSnapshot(canvas: Canvas, area: Rect, clip: Path?, colorFilter: ColorFilter?, alpha: Int) {
+        val backdrop = bound?.backdrop ?: return
+        val origin = currentOrigin() ?: return
+        val liveHost = backdrop.liveHostToDraw?.takeIf { canvas.isHardwareAccelerated }
+        val fadedAlpha = (fader.alpha * alpha).roundToInt()
 
-    fun recordDrawnOrigin(): IntOffset? = currentOrigin().also { drawnOrigin = it }
-
-    fun drawLiveHost(canvas: Canvas, area: Rect, clip: Path?, colorFilter: ColorFilter?, alpha: Int): Boolean {
-        val backdrop = bound?.backdrop ?: return false
-        val liveHost = backdrop.liveHostToDraw ?: return false
-        if (!canvas.isHardwareAccelerated) return false
-        val origin = recordDrawnOrigin() ?: return false
-
-        liveHost.draw(canvas, area, clip, origin, backdrop.radius, colorFilter, alpha)
-        return true
+        drawnOrigin = origin
+        if (liveHost != null) {
+            liveHost.draw(canvas, area, clip, origin, backdrop.radius, colorFilter, fadedAlpha)
+        } else {
+            backdrop.image?.draw(canvas, area, clip, origin, colorFilter, fadedAlpha)
+        }
     }
 
     fun bind(
@@ -121,7 +121,6 @@ internal class UnderlayController(
 
     fun release() {
         unbind()
-        blur.release()
         source = null
     }
 

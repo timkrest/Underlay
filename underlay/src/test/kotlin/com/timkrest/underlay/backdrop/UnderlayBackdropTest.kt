@@ -272,6 +272,30 @@ class UnderlayBackdropTest {
     }
 
     @Test
+    fun `only a host draw makes the live recording stale`() = withLiveHost {
+        start(isLive = true)
+        liveHost.isStale = false
+
+        setRadius(BlurRadius.ofPx(40f))
+        recheckLiveHost()
+        assertFalse(liveHost.isStale, "the host was recorded again without drawing")
+
+        events.draw()
+        assertTrue(liveHost.isStale)
+    }
+
+    @Test
+    fun `going live again records the host draws missed in between`() = withLiveHost {
+        start(isLive = true)
+        setLive(false)
+        liveHost.isStale = false
+
+        setLive(true)
+
+        assertTrue(liveHost.isStale)
+    }
+
+    @Test
     fun `a still underlay captures the host`() = withLiveHost {
         start(isLive = false)
 

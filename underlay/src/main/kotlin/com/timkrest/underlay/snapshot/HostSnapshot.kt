@@ -20,7 +20,7 @@ internal class HostSnapshot(
     private val onChange: () -> Unit,
 ) {
 
-    var image: ImageBitmap? = null
+    var image: HostImage? = null
         private set
 
     private var hasFailed = false
@@ -114,10 +114,9 @@ internal class HostSnapshot(
 
     private suspend fun captureOrNull(): ImageBitmap? = nullIfOutOfMemory { host.capture() }
 
-    private suspend fun blurOrNull(captured: ImageBitmap, sigma: Float): ImageBitmap? =
-        nullIfOutOfMemory { if (sigma > 0f) blur.blur(captured, sigma) else captured }
+    private suspend fun blurOrNull(captured: ImageBitmap, sigma: Float): HostImage? = nullIfOutOfMemory { blur.blur(captured, sigma) }
 
-    private suspend inline fun nullIfOutOfMemory(work: () -> ImageBitmap?): ImageBitmap? {
+    private suspend inline fun <T : Any> nullIfOutOfMemory(work: () -> T?): T? {
         val result = try {
             work()
         } catch (noMemory: OutOfMemoryError) {
