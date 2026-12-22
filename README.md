@@ -85,7 +85,7 @@ Box(
 change (with Views, call `refresh()`). `liveSnapshot = true` makes it follow the host. On API 31+
 the underlay draws the host's views itself on the GPU in the frame after each host frame, with no
 capture. While the host animates under it, the host redraws its whole window instead of a partial
-update. Below API 31, and over a host that holds a `SurfaceView`, `TextureView` or `WebView`, it
+update. Below API 31, and over a host with a visible `SurfaceView`, `TextureView` or `WebView`, it
 retakes the snapshot on every host frame instead, a couple of frames behind, for a capture and a
 blur per frame. `refresh()` keeps the old snapshot on screen until the new one is ready, and
 `source` is null while no overlay uses the state.

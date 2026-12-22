@@ -217,6 +217,17 @@ class LiveUnderlayTest {
     fun aSnapshotComesBackFromTheBackground() = assertTheBackdropComesBackFromTheBackground(liveSnapshot = false)
 
     @Test
+    fun anInvisibleTextureViewLeavesTheHostLiveUntilItShows() {
+        val texture = addToTheHost(showViewHost()) { context -> TextureView(context).apply { visibility = View.INVISIBLE } }
+        showInPopupWindow()
+        awaitTheLiveHost()
+
+        compose.runOnUiThread { texture.visibility = View.VISIBLE }
+
+        awaitTheCapture()
+    }
+
+    @Test
     fun aStillHostUnderALiveUnderlayGoesQuiet() {
         showViewHost()
         showInPopupWindow()

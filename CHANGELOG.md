@@ -14,6 +14,8 @@ version.
 - On API 31+ a live `Snapshot` records and blurs the host again only after the host has drawn, not
   every time the overlay redraws.
 - Below API 31 the snapshot blur takes less than half the time, with the same result.
+- An invisible `SurfaceView`, `TextureView` or `WebView` no longer makes a live `Snapshot` capture
+  the host on every frame.
 
 ## [0.8.0] - 2026-12-12
 

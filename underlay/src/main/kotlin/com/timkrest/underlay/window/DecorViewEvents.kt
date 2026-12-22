@@ -9,7 +9,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.webkit.WebView
 import androidx.compose.ui.unit.IntSize
-import androidx.core.view.isGone
+import androidx.core.view.isVisible
 import com.timkrest.underlay.backdrop.HostWindowEvents
 
 internal class DecorViewEvents(
@@ -72,11 +72,13 @@ internal class DecorViewEvents(
 }
 
 private fun View.containsExternalContent(): Boolean = when {
-    isGone -> false
+    !isDrawnByItsParent -> false
     this is SurfaceView || this is TextureView || this is WebView -> true
     this is ViewGroup -> anyChildContainsExternalContent()
     else -> false
 }
+
+private val View.isDrawnByItsParent: Boolean get() = isVisible || animation != null
 
 private fun ViewGroup.anyChildContainsExternalContent(): Boolean {
     for (index in 0 until childCount) {
