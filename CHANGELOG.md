@@ -7,6 +7,10 @@ version.
 
 ## [Unreleased]
 
+### Added
+
+- A baseline profile, so the first overlay doesn't run the library's code cold.
+
 ### Changed
 
 - On API 31+ a `Snapshot` is blurred as the overlay draws it. A new `blurRadius` shows in the same
