@@ -90,7 +90,6 @@ class ViewUnderlayTest {
 
         val content = showInDialog(configureContent = { view ->
             view.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-            underlay.blurRadius = BLUR_PX
         })
 
         compose.awaitOrFail({ "no host behind the software layer, reported $reported" }) {
@@ -219,9 +218,8 @@ class ViewUnderlayTest {
             installUnderlay(content)
             content.viewTreeObserver.addOnDrawListener { drawnWith += "${underlay.source}" }
         }
-        awaitBackdrop()
+        compose.awaitOrFail({ "the new underlay was never drawn, reported $reported" }) { drawnWith.isNotEmpty() }
 
-        assertTrue(drawnWith.isNotEmpty(), "the new underlay was never drawn")
         assertFalse("null" in drawnWith, "an unbound underlay drew the fallback: $drawnWith")
     }
 
@@ -350,7 +348,7 @@ class ViewUnderlayTest {
 
     private fun installUnderlay(view: View) {
         underlay = view.blurredUnderlay(
-            blurRadius = 0f,
+            blurRadius = BLUR_PX,
             tint = TINT.toArgb(),
             fallback = FALLBACK.toArgb(),
             onSourceChange = { reported += it },

@@ -24,6 +24,7 @@ internal class BlurredNode {
     private val node = RenderNode("UnderlayBlurredHost")
     private var sigma = 0f
     private var colorFilter: ColorFilter? = null
+    private var isEffectOfOldContent = false
 
     fun isRecordedOver(region: Rect): Boolean = node.hasDisplayList() &&
         node.left == region.left &&
@@ -38,11 +39,13 @@ internal class BlurredNode {
         recording.translate(-region.left.toFloat(), -region.top.toFloat())
         recording.drawHost()
         node.endRecording()
+        isEffectOfOldContent = true
     }
 
     fun setEffect(sigma: Float, colorFilter: ColorFilter?) {
-        if (sigma == this.sigma && colorFilter === this.colorFilter) return
+        if (!isEffectOfOldContent && sigma == this.sigma && colorFilter === this.colorFilter) return
 
+        isEffectOfOldContent = false
         this.sigma = sigma
         this.colorFilter = colorFilter
         node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colorFilter))

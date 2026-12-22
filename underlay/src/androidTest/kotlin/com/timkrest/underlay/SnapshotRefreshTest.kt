@@ -166,7 +166,7 @@ class SnapshotRefreshTest {
                 .reportCenterOnScreen { backdropOnScreen = it }
                 .background(BEHIND_THE_BACKDROP)
                 .blurredUnderlay(
-                    blurRadius = 0.dp,
+                    blurRadius = 16.dp,
                     tint = TINT,
                     fallback = Color.Green,
                     liveSnapshot = liveSnapshot,

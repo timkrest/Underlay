@@ -43,9 +43,10 @@ snapshot unless the host has resized.
 On API 31+ the overlay blurs the copy as it draws it: the copy is recorded once into a `RenderNode`,
 and a new radius only replaces the node's effect. The platform keeps the blurred result until the
 radius, the copy or the visible area changes, except on Qualcomm OpenGL drivers older than 571,
-where every overlay frame blurs again. A software canvas, such as `View.drawToBitmap` or a view with
-`LAYER_TYPE_SOFTWARE`, can't draw a `RenderNode` and gets the box blur, computed once per copy and
-radius on the thread that draws.
+where every overlay frame blurs again. Android 12 also keeps the blur of a copy that has been
+replaced, so every new recording gets a new effect. A software canvas, such as `View.drawToBitmap`
+or a view with `LAYER_TYPE_SOFTWARE`, can't draw a `RenderNode` and gets the box blur, computed once
+per copy and radius on the thread that draws.
 
 A live snapshot on API 31+ is not a copy. The overlay records the host's decor view at a quarter of
 its size into a `RenderNode`, which keeps references to the host's own render nodes, and draws it

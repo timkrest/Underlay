@@ -26,6 +26,7 @@ version.
 
 ### Fixed
 
+- On Android 12 a live `Snapshot` with a blur froze instead of following the host.
 - `View.blurredUnderlay` on a view already on screen drew `fallback` for one frame.
 
 ## [0.8.0] - 2026-12-12
