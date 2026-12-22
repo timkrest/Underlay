@@ -42,59 +42,40 @@ internal fun blurPixels(
     val blurRadius = radius.coerceIn(0, maxOf(minOf(width, height) / 2, 0))
     if (blurRadius == 0) return
 
+    val averageOfSum = averagesOfSums(boxSize = blurRadius * 2 + 1)
     premultiply(pixels)
     repeat(BLUR_PASSES) {
         beforeEachPass()
-        blurRows(pixels, scratch, width, height, blurRadius)
-        blurColumns(scratch, pixels, width, height, blurRadius)
+        blurRowsIntoColumns(pixels, scratch, width, height, blurRadius, averageOfSum)
+        blurRowsIntoColumns(scratch, pixels, height, width, blurRadius, averageOfSum)
     }
     unpremultiply(pixels)
 }
 
-private fun blurRows(source: IntArray, target: IntArray, width: Int, height: Int, radius: Int) =
-    blurLines(source, target, lines = height, lineStride = width, length = width, pixelStride = 1, radius = radius)
+private fun averagesOfSums(boxSize: Int): IntArray = IntArray(OPAQUE * boxSize + 1) { sum -> (sum + boxSize / 2) / boxSize }
 
-private fun blurColumns(source: IntArray, target: IntArray, width: Int, height: Int, radius: Int) =
-    blurLines(source, target, lines = width, lineStride = 1, length = height, pixelStride = width, radius = radius)
+private fun blurRowsIntoColumns(source: IntArray, target: IntArray, width: Int, height: Int, radius: Int, averageOfSum: IntArray) {
+    for (row in 0 until height) {
+        val start = row * width
+        val first = source[start]
+        val last = source[start + width - 1]
 
-private fun blurLines(
-    source: IntArray,
-    target: IntArray,
-    lines: Int,
-    lineStride: Int,
-    length: Int,
-    pixelStride: Int,
-    radius: Int,
-) {
-    val boxSize = radius * 2 + 1
-    val rounding = boxSize / 2
-    val last = length - 1
-
-    for (line in 0 until lines) {
-        val start = line * lineStride
-        fun pixelAt(index: Int) = source[start + index.coerceIn(0, last) * pixelStride]
-
-        var alpha = 0
-        var red = 0
-        var green = 0
-        var blue = 0
-        for (offset in -radius..radius) {
-            val pixel = pixelAt(offset)
+        var alpha = first.alpha * (radius + 1)
+        var red = first.red * (radius + 1)
+        var green = first.green * (radius + 1)
+        var blue = first.blue * (radius + 1)
+        for (column in 1..radius) {
+            val pixel = source[start + column]
             alpha += pixel.alpha
             red += pixel.red
             green += pixel.green
             blue += pixel.blue
         }
 
-        for (index in 0 until length) {
-            target[start + index * pixelStride] = argb(
-                alpha = (alpha + rounding) / boxSize,
-                red = (red + rounding) / boxSize,
-                green = (green + rounding) / boxSize,
-                blue = (blue + rounding) / boxSize,
-            )
-            val entering = pixelAt(index + radius + 1)
-            val leaving = pixelAt(index - radius)
+        for (column in 0 until width) {
+            target[column * height + row] = argb(averageOfSum[alpha], averageOfSum[red], averageOfSum[green], averageOfSum[blue])
+            val entering = if (column + radius + 1 < width) source[start + column + radius + 1] else last
+            val leaving = if (column >= radius) source[start + column - radius] else first
             alpha += entering.alpha - leaving.alpha
             red += entering.red - leaving.red
             green += entering.green - leaving.green

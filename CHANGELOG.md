@@ -7,6 +7,10 @@ version.
 
 ## [Unreleased]
 
+### Changed
+
+- Below API 31 the snapshot blur takes less than half the time, with the same result.
+
 ## [0.8.0] - 2026-12-12
 
 ### Changed
