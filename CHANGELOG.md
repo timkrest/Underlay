@@ -16,6 +16,7 @@ version.
 - Below API 31 the snapshot blur takes less than half the time, with the same result.
 - An invisible `SurfaceView`, `TextureView` or `WebView` no longer makes a live `Snapshot` capture
   the host on every frame.
+- A new `onSourceChange` or `blurRadius` under `SystemBlur` no longer redraws the composable.
 
 ## [0.8.0] - 2026-12-12
 

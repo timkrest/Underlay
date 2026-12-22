@@ -56,6 +56,8 @@ internal class UnderlayNode(
     private var clip: UnderlayClip? = null
     private var clipKey: ClipKey? = null
 
+    override val shouldAutoInvalidate: Boolean get() = false
+
     override fun onAttach() {
         controller = UnderlayController(
             blur = SnapshotBlur.bestFor(requireView()),
