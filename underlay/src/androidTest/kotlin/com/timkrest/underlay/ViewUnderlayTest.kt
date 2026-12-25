@@ -16,7 +16,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.PopupWindow
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -123,6 +122,97 @@ class ViewUnderlayTest {
         compose.awaitOrFail({ "the snapshot outlived FLAG_SECURE, reported $reported" }) {
             reported.lastOrNull() == UnderlaySource.Fallback
         }
+    }
+
+    @Test
+    fun aSecureHostUnderASecureOverlayReachesTheSnapshot() {
+        systemBlur.switchOff()
+        secureTheHost()
+
+        showInDialog(configureWindow = { it.addFlags(WindowManager.LayoutParams.FLAG_SECURE) })
+
+        awaitSource(UnderlaySource.Snapshot)
+        assertFalse(UnderlaySource.Fallback in reported, "the secure overlay was refused, reported $reported")
+    }
+
+    @Test
+    fun aHostNoLongerSecureGetsItsSnapshotBack() {
+        systemBlur.switchOff()
+        val content = showInDialog()
+        awaitSource(UnderlaySource.Snapshot)
+        secureTheHost()
+        awaitSource(UnderlaySource.Fallback)
+
+        paintTheHostWindow(OTHER_HOST)
+        openUpTheHost()
+
+        awaitBackdropOf(OTHER_HOST, content)
+    }
+
+    @Test
+    fun aHostSecureOnlyInTheBackgroundGetsItsSnapshotBack() {
+        systemBlur.switchOff()
+        val content = showInDialog()
+        awaitSource(UnderlaySource.Snapshot)
+
+        secureTheHost()
+        whileInTheBackground { }
+        openUpTheHost()
+
+        awaitBackdropOf(HOST, content)
+    }
+
+    @Test
+    fun aRefreshInTheBackgroundLandsOnReturn() {
+        systemBlur.switchOff()
+        val content = showInDialog()
+        awaitBackdropOf(HOST, content)
+
+        whileInTheBackground {
+            paintTheHostWindow(OTHER_HOST)
+            compose.runOnUiThread { underlay.refresh() }
+        }
+
+        awaitBackdropOf(OTHER_HOST, content)
+        assertFalse(UnderlaySource.Fallback in reported, "the refresh gave up in the background, reported $reported")
+    }
+
+    @Test
+    fun aDialogShownInTheBackgroundHasItsBackdropOnReturn() {
+        systemBlur.switchOff()
+        lateinit var content: View
+        showHost()
+
+        whileInTheBackground { content = showDialog() }
+
+        awaitBackdropOf(HOST, content)
+        assertFalse(UnderlaySource.Fallback in reported, "the capture gave up in the background, reported $reported")
+    }
+
+    @Test
+    fun systemBlurStoppingInTheBackgroundLeavesASnapshotOnReturn() {
+        assumeTrue("the emulator has no cross-window blur", isCrossWindowBlurEnabled())
+        val content = showInDialog()
+        awaitSource(UnderlaySource.SystemBlur)
+
+        whileInTheBackground { systemBlur.switchOff() }
+
+        awaitBackdropOf(HOST, content)
+        assertFalse(UnderlaySource.Fallback in reported, "the capture gave up in the background, reported $reported")
+    }
+
+    @Test
+    fun goingLiveOverAStillHostShowsItAsItIsNow() {
+        systemBlur.switchOff()
+        val content = showInDialog()
+        awaitBackdropOf(HOST, content)
+        paintTheHostWindow(OTHER_HOST)
+        compose.waitForIdle()
+        SystemClock.sleep(SETTLE_MILLIS)
+
+        compose.runOnUiThread { underlay.liveSnapshot = true }
+
+        awaitBackdropOf(OTHER_HOST, content)
     }
 
     @Test
@@ -314,24 +404,31 @@ class ViewUnderlayTest {
         configureContent: (View) -> Unit = {},
     ): View {
         showHost()
-        return compose.runOnUiThread {
-            val content = View(compose.activity).apply { this.background = background }
-            installUnderlay(content)
-            configureContent(content)
-            val frame = FrameLayout(compose.activity).apply {
-                setBackgroundColor(BEHIND_THE_BACKDROP.toArgb())
-                addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            }
-            val dialog = Dialog(compose.activity, theme).apply {
-                setContentView(frame, ViewGroup.LayoutParams(CONTENT_PX, CONTENT_PX))
-                window?.setDimAmount(0f)
-                window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                window?.let(configureWindow)
-                show()
-            }
-            dismiss = dialog::dismiss
-            content
+        return showDialog(background, theme, configureWindow, configureContent)
+    }
+
+    private fun showDialog(
+        background: ColorDrawable? = null,
+        theme: Int = 0,
+        configureWindow: (Window) -> Unit = {},
+        configureContent: (View) -> Unit = {},
+    ): View = compose.runOnUiThread {
+        val content = View(compose.activity).apply { this.background = background }
+        installUnderlay(content)
+        configureContent(content)
+        val frame = FrameLayout(compose.activity).apply {
+            setBackgroundColor(BEHIND_THE_BACKDROP.toArgb())
+            addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
+        val dialog = Dialog(compose.activity, theme).apply {
+            setContentView(frame, ViewGroup.LayoutParams(CONTENT_PX, CONTENT_PX))
+            window?.setDimAmount(0f)
+            window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            window?.let(configureWindow)
+            show()
+        }
+        dismiss = dialog::dismiss
+        content
     }
 
     private fun showInPopupWindow(): View {
@@ -356,8 +453,32 @@ class ViewUnderlayTest {
     }
 
     private fun showHost() {
-        compose.setContent { Box(Modifier.fillMaxSize().background(HOST)) }
+        compose.setContent { Box(Modifier.fillMaxSize()) }
+        paintTheHostWindow(HOST)
         compose.waitForIdle()
+    }
+
+    private fun paintTheHostWindow(color: Color) = compose.paintTheHostWindow(color)
+
+    private fun secureTheHost() = compose.runOnUiThread {
+        compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    private fun openUpTheHost() = compose.runOnUiThread {
+        compose.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    private fun whileInTheBackground(action: () -> Unit) = compose.whileInTheBackground(action)
+
+    private fun awaitSource(source: UnderlaySource) {
+        compose.awaitOrFail({ "no $source, reported $reported" }) { reported.lastOrNull() == source }
+    }
+
+    private fun awaitBackdropOf(host: Color, content: View) {
+        compose.awaitOrFail({ "no $host host behind the dialog, reported $reported" }) {
+            reported.lastOrNull() == UnderlaySource.Snapshot &&
+                screenshot().colorAt(content.centerOnScreen()).matches(host.tinted(TINT))
+        }
     }
 
     private fun View.centerOnScreen(): Offset {
@@ -369,6 +490,7 @@ class ViewUnderlayTest {
 
     private companion object {
         val HOST = Color.Red
+        val OTHER_HOST = Color.Blue
         val FALLBACK = Color.Yellow
         val OTHER_TINT = Color.Blue.copy(alpha = 0.5f)
         const val CONTENT_PX = 240

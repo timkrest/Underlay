@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import android.os.SystemClock
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -58,12 +59,46 @@ class SnapshotRefreshTest {
     @Test
     fun aLiveSnapshotUnderADialogFollowsTheHost() = assertALiveSnapshotFollowsTheHost(inUndimmedDialog)
 
+    @Test
+    fun aHostNoLongerSecureGetsItsSnapshotBackUnderADialog() {
+        systemBlur.switchOff()
+        showHostAndOverlay(inUndimmedDialog, liveSnapshot = false)
+        openTheOverlay()
+        awaitBackdropOf(Color.Red)
+        compose.runOnUiThread { compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        compose.awaitOrFail({ "the snapshot outlived FLAG_SECURE, reported $reported" }) {
+            reported.lastOrNull() == UnderlaySource.Fallback
+        }
+
+        compose.runOnUiThread { compose.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+
+        awaitTheSnapshot()
+        awaitBackdropOf(Color.Red)
+    }
+
+    @Test
+    fun aRefreshInTheBackgroundLandsOnReturnUnderADialog() {
+        systemBlur.switchOff()
+        hostColor = Color.Transparent
+        compose.paintTheHostWindow(Color.Red)
+        showHostAndOverlay(inUndimmedDialog, liveSnapshot = false)
+        openTheOverlay()
+        awaitBackdropOf(Color.Red)
+
+        compose.whileInTheBackground {
+            compose.paintTheHostWindow(Color.Blue)
+            compose.runOnUiThread { underlay.refresh() }
+        }
+
+        awaitBackdropOf(Color.Blue)
+    }
+
     private fun assertARefreshRecapturesTheHost(overlay: Overlay) {
         systemBlur.switchOff()
         showHostAndOverlay(overlay, liveSnapshot = false)
         awaitHostOf(Color.Red)
         openTheOverlay()
-        awaitTheFirstSnapshot()
+        awaitTheSnapshot()
         awaitBackdropOf(Color.Red)
 
         hostColor = Color.Blue
@@ -138,7 +173,7 @@ class SnapshotRefreshTest {
         compose.waitForIdle()
     }
 
-    private fun awaitTheFirstSnapshot() {
+    private fun awaitTheSnapshot() {
         compose.awaitOrFail({ "no snapshot, reported $reported" }) {
             reported.lastOrNull() == UnderlaySource.Snapshot
         }

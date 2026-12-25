@@ -16,13 +16,13 @@ internal class UnderlayBackdrop(
     private val onLiveHostDrawn: () -> Unit,
 ) {
 
-    private enum class Stage(val isOnHost: Boolean) {
-        Idle(isOnHost = false),
-        SystemBlur(isOnHost = false),
-        Captured(isOnHost = true),
-        Live(isOnHost = true),
-        LiveUntilCaptured(isOnHost = true),
-        Released(isOnHost = false),
+    private enum class Stage(val isOnHost: Boolean, val drawsHostLive: Boolean) {
+        Idle(isOnHost = false, drawsHostLive = false),
+        SystemBlur(isOnHost = false, drawsHostLive = false),
+        Captured(isOnHost = true, drawsHostLive = false),
+        Live(isOnHost = true, drawsHostLive = true),
+        LiveUntilCaptured(isOnHost = true, drawsHostLive = true),
+        Released(isOnHost = false, drawsHostLive = false),
     }
 
     private var stage = Stage.Idle
@@ -34,18 +34,17 @@ internal class UnderlayBackdrop(
     private val snapshot = snapshot?.invoke(::onSnapshotChange)
     private val hostEvents = hostEvents?.invoke(::startOver, ::onHostDrawn)
 
-    val image: HostImage? get() = if (drawsHostLive) liveHost else snapshot?.image
+    val image: HostImage? get() = if (stage.drawsHostLive) liveHost else snapshot?.image
 
     val source: UnderlaySource
         get() = when {
             stage == Stage.SystemBlur -> UnderlaySource.SystemBlur
             snapshot == null -> UnderlaySource.Fallback
-            drawsHostLive -> UnderlaySource.Snapshot
+            stage.drawsHostLive -> UnderlaySource.Snapshot
             else -> snapshot.source
         }
 
-    private val drawsHostLive: Boolean
-        get() = stage == Stage.Live || (stage == Stage.LiveUntilCaptured && liveHost?.isDrawable == true)
+    private val isOnCapture: Boolean get() = stage.isOnHost && stage != Stage.Live
 
     fun start(radius: BlurRadius, isLive: Boolean, area: BlurArea) {
         useRadius(radius)
@@ -62,9 +61,12 @@ internal class UnderlayBackdrop(
     }
 
     fun setLive(isLive: Boolean) {
+        if (isLive == this.isLive) return
+
         this.isLive = isLive
         followHostDraws()
         recheckLiveHost()
+        if (isLive) catchUpWithHost()
     }
 
     fun setRadius(radius: BlurRadius) {
@@ -72,17 +74,12 @@ internal class UnderlayBackdrop(
         if (stage == Stage.SystemBlur) return climbLadder()
 
         snapshot?.reblur(radius.snapshotSigma)
-        if (drawsHostLive) onChange()
+        if (stage.drawsHostLive) notifyChange()
     }
 
-    fun recheckLiveHost() {
-        if (!stage.isOnHost) return
-
-        val canDraw = canDrawHostLive()
-        if (canDraw == (stage == Stage.Live)) return
-
-        if (canDraw) drawHostLive() else handOverToCapture()
-        onChange()
+    fun recheckHost() {
+        recheckLiveHost()
+        if (isOnCapture) snapshot?.recheckHost()
     }
 
     fun reassertSystemBlur() {
@@ -90,16 +87,16 @@ internal class UnderlayBackdrop(
     }
 
     fun recapture() {
-        if (stage.isOnHost && stage != Stage.Live) snapshot?.capture(radius.snapshotSigma)
+        if (isOnCapture) snapshot?.capture(radius.snapshotSigma)
     }
 
-    fun startOver() {
+    private fun startOver() {
         if (!stage.isOnHost) return
 
         if (stage == Stage.LiveUntilCaptured) drawHostCaptured()
         snapshot?.discard()
         recapture()
-        onChange()
+        notifyChange()
     }
 
     fun release() {
@@ -124,7 +121,7 @@ internal class UnderlayBackdrop(
 
         if (isGranted) climbToSystemBlur() else descendToHost()
         followHostDraws()
-        onChange()
+        notifyChange()
     }
 
     private fun climbToSystemBlur() {
@@ -147,15 +144,39 @@ internal class UnderlayBackdrop(
         if (stage == Stage.Live) {
             liveHost?.markStale()
             onLiveHostDrawn()
-        } else if (stage.isOnHost) {
-            snapshot?.captureWhenIdle(radius.snapshotSigma)
+        } else {
+            catchUpWithHost()
         }
+    }
+
+    private fun catchUpWithHost() {
+        if (isOnCapture) snapshot?.captureWhenIdle(radius.snapshotSigma)
     }
 
     private fun onSnapshotChange() {
         val isHandOverDone = stage == Stage.LiveUntilCaptured && snapshot?.source != UnderlaySource.Pending
         if (isHandOverDone) drawHostCaptured()
-        onChange()
+        notifyChange()
+    }
+
+    private fun notifyChange() {
+        if (stage != Stage.Released) onChange()
+    }
+
+    private fun recheckLiveHost() {
+        if (!stage.isOnHost) return
+
+        val canDraw = canDrawHostLive()
+        when {
+            canDraw && stage != Stage.Live -> drawHostLive()
+            !canDraw && stage == Stage.Live -> handOverToCapture()
+            stage == Stage.LiveUntilCaptured && liveHost?.isDrawable == false -> {
+                drawHostCaptured()
+                snapshot?.recheckHost()
+            }
+            else -> return
+        }
+        notifyChange()
     }
 
     private fun canDrawHostLive(): Boolean =
@@ -168,7 +189,7 @@ internal class UnderlayBackdrop(
     }
 
     private fun handOverToCapture() {
-        stage = Stage.LiveUntilCaptured
+        if (liveHost?.isDrawable == true) stage = Stage.LiveUntilCaptured else drawHostCaptured()
         recapture()
     }
 

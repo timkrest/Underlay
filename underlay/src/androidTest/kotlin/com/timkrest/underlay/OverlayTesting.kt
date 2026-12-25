@@ -2,18 +2,22 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay
 
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.SystemClock
 import android.view.Window
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.unit.dp
@@ -21,6 +25,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.core.content.getSystemService
+import androidx.lifecycle.Lifecycle
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.rules.ExternalResource
 import java.io.FileInputStream
@@ -70,6 +76,21 @@ internal fun ComposeTestRule.awaitOrFail(failure: () -> String, condition: () ->
         throw AssertionError("${failure()} within ${TIMEOUT_MILLIS}ms", neverLanded)
     }
 }
+
+internal typealias ActivityComposeRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
+
+internal fun ActivityComposeRule.paintTheHostWindow(color: Color) = runOnUiThread {
+    activity.window.setBackgroundDrawable(ColorDrawable(color.toArgb()))
+}
+
+internal fun ActivityComposeRule.whileInTheBackground(action: () -> Unit) {
+    activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+    action()
+    SystemClock.sleep(LONGER_THAN_EVERY_CAPTURE_ATTEMPT_MILLIS)
+    activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+}
+
+private const val LONGER_THAN_EVERY_CAPTURE_ATTEMPT_MILLIS = 1_000L
 
 internal val TINT = Color.Green.copy(alpha = 0.5f)
 internal val BACKDROP_SIZE = 120.dp

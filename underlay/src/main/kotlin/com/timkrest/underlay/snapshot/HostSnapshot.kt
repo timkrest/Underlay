@@ -5,6 +5,7 @@ package com.timkrest.underlay.snapshot
 import androidx.compose.ui.graphics.ImageBitmap
 import com.timkrest.underlay.UnderlaySource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -22,16 +23,17 @@ internal class HostSnapshot(
     var image: HostImage? = null
         private set
 
-    private var hasFailed = false
+    private var imageSigma = 0f
+    private var hasFallenBack = false
     private var unblurred: ImageBitmap? = null
     private var sigma = 0f
     private var work: Job? = null
-    private var isRecaptureWanted = false
+    private var isCaptureWanted = false
 
     val source: UnderlaySource
         get() = when {
             image != null -> UnderlaySource.Snapshot
-            hasFailed -> UnderlaySource.Fallback
+            hasFallenBack -> UnderlaySource.Fallback
             else -> UnderlaySource.Pending
         }
 
@@ -39,29 +41,40 @@ internal class HostSnapshot(
 
     fun capture(sigma: Float) {
         this.sigma = sigma
-        work?.cancel()
-        work = scope.launch { captureUntilCaughtUp() }
+        when (host.access) {
+            HostAccess.Open -> {
+                isCaptureWanted = true
+                replaceWork { captureWhileWanted() }
+            }
+            HostAccess.Hidden -> isCaptureWanted = true
+            HostAccess.Secure -> conceal()
+        }
     }
 
     fun captureWhenIdle(sigma: Float) {
         if (isBusy) {
             this.sigma = sigma
-            isRecaptureWanted = true
+            isCaptureWanted = true
         } else {
             capture(sigma)
         }
     }
 
-    fun reblur(sigma: Float) {
-        if (sigma == this.sigma) return
+    fun recheckHost() {
+        when {
+            host.access == HostAccess.Secure -> conceal()
+            isCaptureWanted && !isBusy -> capture(sigma)
+        }
+    }
 
+    fun reblur(sigma: Float) {
         this.sigma = sigma
-        if (isBusy) return
+        if (isBusy || isImageUpToDate()) return
 
         val captured = unblurred ?: return
-        work = scope.launch {
+        replaceWork {
             blurUntilCaughtUp(captured)
-            if (isRecaptureWanted) captureUntilCaughtUp()
+            captureWhileWanted()
         }
     }
 
@@ -70,40 +83,82 @@ internal class HostSnapshot(
         blur.clearCache()
         image = null
         unblurred = null
-        hasFailed = false
-        isRecaptureWanted = false
+        hasFallenBack = false
+        isCaptureWanted = false
     }
 
-    private suspend fun captureUntilCaughtUp() {
-        do {
-            isRecaptureWanted = false
-            val captured = captureOrNull()
-            if (captured == null) {
-                hasFailed = true
-                notifyChange()
-            } else {
-                unblurred = captured
-                blurUntilCaughtUp(captured)
+    private fun conceal() {
+        val hadFallenBack = source == UnderlaySource.Fallback
+        discard()
+        hasFallenBack = true
+        isCaptureWanted = true
+        if (!hadFallenBack) onChange()
+    }
+
+    private fun isImageUpToDate(): Boolean = image != null && imageSigma == sigma
+
+    private fun replaceWork(block: suspend () -> Unit) {
+        work?.cancel()
+        val replacement = scope.launch(start = CoroutineStart.LAZY) { block() }
+        work = replacement
+        replacement.start()
+    }
+
+    private suspend fun captureWhileWanted() {
+        while (isCaptureWanted && host.access == HostAccess.Open) captureOnce()
+    }
+
+    private suspend fun captureOnce() {
+        isCaptureWanted = false
+        when (val result = captureHost()) {
+            is CaptureResult.Captured -> {
+                unblurred = result.image
+                blurUntilCaughtUp(result.image)
             }
-        } while (isRecaptureWanted)
+            CaptureResult.Failed -> {
+                fallBack()
+                reblurIfOutdated()
+            }
+            CaptureResult.HostClosed -> {
+                isCaptureWanted = true
+                concealIfSecure()
+                reblurIfOutdated()
+            }
+        }
+    }
+
+    private suspend fun reblurIfOutdated() {
+        val captured = unblurred ?: return
+        if (!isImageUpToDate()) blurUntilCaughtUp(captured)
     }
 
     private suspend fun blurUntilCaughtUp(captured: ImageBitmap) {
-        if (hasFailed) {
-            hasFailed = false
+        if (hasFallenBack) {
+            hasFallenBack = false
             notifyChange()
         }
         do {
             val sigma = sigma
             val blurred = blurOrNull(captured, sigma)
+            concealIfSecure()
             if (blurred == null) {
-                hasFailed = true
+                fallBack()
+            } else {
+                image = blurred
+                imageSigma = sigma
                 notifyChange()
-                return
             }
-            image = blurred
-            notifyChange()
         } while (sigma != this.sigma)
+    }
+
+    private suspend fun fallBack() {
+        hasFallenBack = true
+        notifyChange()
+    }
+
+    private suspend fun concealIfSecure() {
+        if (host.access == HostAccess.Secure) conceal()
+        currentCoroutineContext().ensureActive()
     }
 
     private suspend fun notifyChange() {
@@ -111,11 +166,11 @@ internal class HostSnapshot(
         currentCoroutineContext().ensureActive()
     }
 
-    private suspend fun captureOrNull(): ImageBitmap? = nullIfOutOfMemory { host.capture() }
+    private suspend fun captureHost(): CaptureResult = nullIfOutOfMemory { host.capture() } ?: CaptureResult.Failed
 
     private suspend fun blurOrNull(captured: ImageBitmap, sigma: Float): HostImage? = nullIfOutOfMemory { blur.blur(captured, sigma) }
 
-    private suspend inline fun <T : Any> nullIfOutOfMemory(work: () -> T?): T? {
+    private suspend inline fun <T : Any> nullIfOutOfMemory(work: () -> T): T? {
         val result = try {
             work()
         } catch (noMemory: OutOfMemoryError) {

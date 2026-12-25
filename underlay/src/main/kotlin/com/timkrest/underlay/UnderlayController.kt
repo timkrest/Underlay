@@ -104,8 +104,7 @@ internal class UnderlayController(
     fun recapture() = backdrop.recapture()
 
     private fun recheckHost() {
-        backdrop.recheckLiveHost()
-        if (backdrop.image != null && !windows.mayShowHost()) backdrop.startOver()
+        backdrop.recheckHost()
     }
 
     private fun onBeforeDraw() {

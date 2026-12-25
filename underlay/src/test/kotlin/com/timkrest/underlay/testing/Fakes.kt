@@ -15,6 +15,8 @@ import com.timkrest.underlay.backdrop.HostWindowEvents
 import com.timkrest.underlay.backdrop.HostWindowEventsFactory
 import com.timkrest.underlay.backdrop.SystemBlurBehind
 import com.timkrest.underlay.backdrop.SystemBlurFactory
+import com.timkrest.underlay.snapshot.CaptureResult
+import com.timkrest.underlay.snapshot.HostAccess
 import com.timkrest.underlay.snapshot.HostCapture
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.LiveHost
@@ -52,18 +54,24 @@ internal class BlurredImage(val capture: ImageBitmap, val sigma: Float) : HostIm
 
 internal class FakeHostCapture : HostCapture {
 
-    val requests = mutableListOf<CompletableDeferred<ImageBitmap?>>()
+    override var access = HostAccess.Open
+    val requests = mutableListOf<CompletableDeferred<CaptureResult>>()
     private var captures = 0
 
-    override suspend fun capture(): ImageBitmap? = CompletableDeferred<ImageBitmap?>().also { requests += it }.await()
+    override suspend fun capture(): CaptureResult = CompletableDeferred<CaptureResult>().also { requests += it }.await()
 
-    fun landNext(): ImageBitmap = FakeImage("capture ${++captures}").also(::answer)
+    fun landNext(): ImageBitmap = FakeImage("capture ${++captures}").also { answer(CaptureResult.Captured(it)) }
 
-    fun fail() = answer(null)
+    fun fail() = answer(CaptureResult.Failed)
 
-    private fun answer(image: ImageBitmap?) {
+    fun closeDuringTheCapture(access: HostAccess) {
+        this.access = access
+        answer(CaptureResult.HostClosed)
+    }
+
+    private fun answer(result: CaptureResult) {
         val request = requests.lastOrNull { !it.isCompleted } ?: error("no capture is waiting for an answer")
-        request.complete(image)
+        request.complete(result)
     }
 }
 
@@ -87,6 +95,12 @@ internal class FakeSnapshotBlur : SnapshotBlur {
         val waiting = pending.toList()
         pending.clear()
         waiting.forEach { it.complete(Unit) }
+    }
+
+    fun failPending() {
+        val waiting = pending.toList()
+        pending.clear()
+        waiting.forEach { it.completeExceptionally(OutOfMemoryError()) }
     }
 
     override fun clearCache() {

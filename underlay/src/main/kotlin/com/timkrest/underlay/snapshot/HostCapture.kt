@@ -4,7 +4,20 @@ package com.timkrest.underlay.snapshot
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-internal fun interface HostCapture {
+internal enum class HostAccess { Open, Hidden, Secure }
 
-    suspend fun capture(): ImageBitmap?
+internal sealed interface CaptureResult {
+
+    class Captured(val image: ImageBitmap) : CaptureResult
+
+    data object Failed : CaptureResult
+
+    data object HostClosed : CaptureResult
+}
+
+internal interface HostCapture {
+
+    val access: HostAccess
+
+    suspend fun capture(): CaptureResult
 }

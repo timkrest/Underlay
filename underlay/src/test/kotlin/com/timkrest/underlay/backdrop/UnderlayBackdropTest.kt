@@ -3,6 +3,7 @@
 package com.timkrest.underlay.backdrop
 
 import com.timkrest.underlay.UnderlaySource
+import com.timkrest.underlay.snapshot.HostAccess
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshot
 import com.timkrest.underlay.snapshot.HostSnapshotFactory
@@ -34,6 +35,7 @@ class UnderlayBackdropTest {
     private var changes = 0
     private val reportedSources = mutableListOf<UnderlaySource>()
     private var liveHostDraws = 0
+    private var onReport: () -> Unit = {}
 
     @Test
     fun `the system blur wins whenever it is on`() = withBackdrop(isSystemBlurOn = true) {
@@ -279,7 +281,7 @@ class UnderlayBackdropTest {
         liveHost.isStale = false
 
         setRadius(BlurRadius.ofPx(40f))
-        recheckLiveHost()
+        recheckHost()
         assertFalse(liveHost.isStale, "the host was recorded again without drawing")
 
         events.draw()
@@ -320,11 +322,22 @@ class UnderlayBackdropTest {
     }
 
     @Test
+    fun `going live over external content retakes the snapshot`() = withLiveHost {
+        events.showsExternalContent = true
+        start(isLive = false)
+        host.landNext()
+
+        setLive(true)
+
+        assertEquals(2, host.requests.size, "the outdated snapshot waits for a host draw")
+    }
+
+    @Test
     fun `external content appearing sends the host back to capturing`() = withLiveHost {
         start(isLive = true)
 
         events.showsExternalContent = true
-        recheckLiveHost()
+        recheckHost()
         host.landNext()
         events.draw()
 
@@ -362,19 +375,18 @@ class UnderlayBackdropTest {
     fun `a host turning secure stops drawing it at once`() = withLiveHost {
         start(isLive = true)
 
-        liveHost.isDrawable = false
-        recheckLiveHost()
+        turnSecure()
 
         assertNotSame<HostImage?>(liveHost, image)
-        host.fail()
         assertEquals(UnderlaySource.Fallback, source)
+        assertFalse(UnderlaySource.Pending in reportedSources)
     }
 
     @Test
     fun `starting over while live keeps drawing the host without a capture`() = withLiveHost {
         start(isLive = true)
 
-        startOver()
+        events.resize()
 
         assertSame(liveHost, image)
         assertEquals(UnderlaySource.Snapshot, source)
@@ -386,7 +398,7 @@ class UnderlayBackdropTest {
         start(isLive = true)
         setLive(false)
 
-        startOver()
+        events.resize()
 
         assertNotSame<HostImage?>(liveHost, image)
         assertEquals(UnderlaySource.Pending, source)
@@ -466,12 +478,93 @@ class UnderlayBackdropTest {
     }
 
     @Test
+    fun `a host turning secure during the hand-over falls back at once`() = withLiveHost {
+        start(isLive = true)
+        setLive(false)
+
+        turnSecure()
+
+        assertNotSame<HostImage?>(liveHost, image)
+        assertEquals(listOf(UnderlaySource.Snapshot, UnderlaySource.Fallback), reportedSources.distinct())
+    }
+
+    @Test
+    fun `a live host no longer secure is drawn again`() = withLiveHost {
+        start(isLive = true)
+        turnSecure()
+
+        host.access = HostAccess.Open
+        liveHost.isDrawable = true
+        recheckHost()
+
+        assertSame(liveHost, image)
+        assertEquals(UnderlaySource.Snapshot, source)
+    }
+
+    @Test
+    fun `system blur stopping over a hidden host captures it once it shows`() = withBackdrop(isSystemBlurOn = true) {
+        start()
+        host.access = HostAccess.Hidden
+        systemBlur.switch(isEnabled = false)
+        assertEquals(UnderlaySource.Pending, source)
+
+        host.access = HostAccess.Open
+        recheckHost()
+        host.landNext()
+
+        assertEquals(UnderlaySource.Snapshot, source)
+    }
+
+    @Test
+    fun `a returning system blur forgets the capture waiting for the host`() = withBackdrop {
+        host.access = HostAccess.Hidden
+        start()
+        systemBlur.switch(isEnabled = true)
+
+        host.access = HostAccess.Open
+        recheckHost()
+
+        assertTrue(host.requests.isEmpty(), "the host was captured under the system blur")
+    }
+
+    @Test
+    fun `a resize of a hidden host is captured once it shows`() = withBackdrop {
+        start()
+        host.landNext()
+        host.access = HostAccess.Hidden
+        events.resize()
+        assertNull(image)
+
+        host.access = HostAccess.Open
+        recheckHost()
+        host.landNext()
+
+        assertEquals(UnderlaySource.Snapshot, source)
+    }
+
+    @Test
+    fun `releasing from a report ends the reports`() = withBackdrop {
+        onReport = { release() }
+        host.access = HostAccess.Secure
+
+        start()
+
+        assertEquals(listOf(UnderlaySource.Fallback), reportedSources)
+    }
+
+    @Test
     fun `release lets go of the live host`() = withLiveHost {
         start(isLive = true)
 
         release()
 
         assertEquals(1, liveHost.discards)
+    }
+
+    private fun UnderlayBackdrop.turnSecure() {
+        host.access = HostAccess.Secure
+        liveHost.isDrawable = false
+        recheckHost()
     }
 
     private fun UnderlayBackdrop.startShaped(area: BlurArea) = start(BlurRadius.ofPx(RADIUS_PX), isLive = false, area)
@@ -496,6 +589,7 @@ class UnderlayBackdropTest {
                 onChange = {
                     changes++
                     reportedSources += backdrop.source
+                    onReport()
                 },
                 onLiveHostDrawn = { liveHostDraws++ },
             )

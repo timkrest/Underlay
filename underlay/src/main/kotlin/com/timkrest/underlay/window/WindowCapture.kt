@@ -12,11 +12,12 @@ import android.view.PixelCopy
 import android.view.View
 import android.view.Window
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withScale
+import com.timkrest.underlay.snapshot.CaptureResult
 import com.timkrest.underlay.snapshot.CaptureScale
+import com.timkrest.underlay.snapshot.HostAccess
 import com.timkrest.underlay.snapshot.HostCapture
 import com.timkrest.underlay.snapshot.averagedInPairs
 import kotlinx.coroutines.Dispatchers
@@ -31,25 +32,31 @@ private val mainHandler = Handler(Looper.getMainLooper())
 
 internal class WindowCapture(private val window: Window, private val isAllowed: () -> Boolean) : HostCapture {
 
-    override suspend fun capture(): ImageBitmap? {
-        repeat(CAPTURE_ATTEMPTS) {
-            awaitDrawnFrame()
-            if (!isAllowed()) return null
-            val captured = window.captureDownscaled()
-            if (captured != null) return captured.takeIf { isAllowed() }?.asImageBitmap()
+    override val access: HostAccess
+        get() = when {
+            !isAllowed() -> HostAccess.Secure
+            !window.decorView.isDrawable() -> HostAccess.Hidden
+            else -> HostAccess.Open
         }
 
-        return null
+    override suspend fun capture(): CaptureResult {
+        repeat(CAPTURE_ATTEMPTS) {
+            awaitDrawnFrame()
+            if (access != HostAccess.Open) return CaptureResult.HostClosed
+
+            val captured = window.captureDownscaled()
+            if (captured != null && access != HostAccess.Secure) return CaptureResult.Captured(captured.asImageBitmap())
+            if (access != HostAccess.Open) return CaptureResult.HostClosed
+        }
+
+        return CaptureResult.Failed
     }
 }
 
 internal suspend fun Window.captureDownscaled(): Bitmap? {
-    val view = decorView
-    if (!view.isDrawable()) return null
-
-    val width = CaptureScale.snapshotCeil(view.width)
-    val height = CaptureScale.snapshotCeil(view.height)
-    val halfway = copyHalfwayDownscaled() ?: return view.drawDownscaled(width, height)
+    val width = CaptureScale.snapshotCeil(decorView.width)
+    val height = CaptureScale.snapshotCeil(decorView.height)
+    val halfway = copyHalfwayDownscaled() ?: return decorView.drawDownscaled(width, height)
 
     return withContext(Dispatchers.Default) { halfway.averagedInPairs(width, height) }
 }
