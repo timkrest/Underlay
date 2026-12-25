@@ -44,7 +44,7 @@ View-`Dialog` или `PopupWindow`.
 
 ```kotlin
 dependencies {
-    implementation("com.timkrest:underlay:0.8.1")
+    implementation("com.timkrest:underlay:0.9.0")
 }
 ```
 

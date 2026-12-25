@@ -7,6 +7,8 @@ version.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
 ### Added
 
 - `progress` on `Modifier.blurredUnderlay` and `ViewUnderlay`: scales the blur and everything the
@@ -250,7 +252,8 @@ version.
   `decorView` draw, `PixelCopy`, and `FLAG_BLUR_BEHIND`. The step each test asserts follows what the
   device offers, not the API level, so a device with cross-window blur switched off is covered too.
 
-[Unreleased]: https://github.com/timkrest/Underlay/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/timkrest/Underlay/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/timkrest/Underlay/releases/tag/v0.9.0
 [0.8.1]: https://github.com/timkrest/Underlay/releases/tag/v0.8.1
 [0.8.0]: https://github.com/timkrest/Underlay/releases/tag/v0.8.0
 [0.7.0]: https://github.com/timkrest/Underlay/releases/tag/v0.7.0

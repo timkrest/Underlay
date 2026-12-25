@@ -43,7 +43,7 @@ Details: [how it works](docs/how-it-works.md), [the article](docs/article-window
 
 ```kotlin
 dependencies {
-    implementation("com.timkrest:underlay:0.8.1")
+    implementation("com.timkrest:underlay:0.9.0")
 }
 ```
 
