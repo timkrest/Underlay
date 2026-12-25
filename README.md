@@ -1,13 +1,32 @@
+<div align="center">
+
 # Underlay
 
-[![Maven Central](https://img.shields.io/maven-central/v/com.timkrest/underlay?label=Maven%20Central)](https://central.sonatype.com/artifact/com.timkrest/underlay)
+Blurred backdrop for dialogs, popups and sheets that live in their own window.<br>
+The system blur where the device has one, a blurred snapshot everywhere else.
+
+[![Maven Central](https://img.shields.io/maven-central/v/com.timkrest/underlay)](https://central.sonatype.com/artifact/com.timkrest/underlay)
 [![CI](https://github.com/timkrest/Underlay/actions/workflows/ci.yml/badge.svg)](https://github.com/timkrest/Underlay/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![API 23+](https://img.shields.io/badge/API-23%2B-brightgreen)](https://developer.android.com/tools/releases/platforms)
 
-[Русская версия](README.ru.md)
+[English](README.md) · [Русский](README.ru.md)
 
-Blurred backdrop for dialogs and overlays that live in their own window, down to API 23.
+<img src="docs/demo.gif" alt="The sample over a blurred feed: a dialog, a popup, a bottom sheet and a View dialog, then two overlays that draw the fallback color" width="300">
 
-<img src="docs/demo.gif" width="300" alt="The sample on a Galaxy S25: a dialog, a popup, a bottom sheet and a View dialog over a blurred feed, then a translucent activity and an in-window overlay drawing the fallback">
+</div>
+
+The recording is the sample on a Galaxy S25: a dialog, a popup, a bottom sheet and a View dialog
+over a feed. The last two overlays, a translucent activity and one inside the activity window, have
+nothing to blur there and draw the fallback color.
+
+## Quick start
+
+```kotlin
+dependencies {
+    implementation("com.timkrest:underlay:0.9.0")
+}
+```
 
 ```kotlin
 Dialog(
@@ -31,6 +50,8 @@ Dialog(
 }
 ```
 
+`minSdk 23`, Java 11 bytecode. Compose runtime and UI come in as `api`.
+
 ## Why
 
 A `Dialog` is a separate window, so `Modifier.blur()` inside it can't reach the activity behind
@@ -38,20 +59,17 @@ A `Dialog` is a separate window, so `Modifier.blur()` inside it can't reach the 
 with `FLAG_BLUR_BEHIND` on API 31+, with a blurred snapshot everywhere else. Compose UI 1.13 adds
 `blurBehindRadius`, which sets the same API 31+ flag.
 
-Unlike haze, it needs no marked Compose subtree. The screen behind can be made of Views or be code
-you don't own, and the overlay can be a View `Dialog` or a `PopupWindow`.
+## Features
 
-[How it works](docs/how-it-works.md), [the article](docs/article-window-boundary.md).
-
-## Install
-
-```kotlin
-dependencies {
-    implementation("com.timkrest:underlay:0.9.0")
-}
-```
-
-`minSdk 23`, Java 11 bytecode. Compose runtime and UI come in as `api`.
+- Compose `Dialog`, `Popup` and `ModalBottomSheet`, [View](#views) `Dialog`, `DialogFragment` and
+  `PopupWindow`.
+- The screen behind can be made of Views or be code you don't own. Unlike haze, Underlay needs
+  nothing in it marked.
+- The backdrop can [follow the screen behind](#state-and-refresh) as it scrolls or animates.
+- The blur can [follow a gesture](#following-a-gesture), such as predictive back.
+- The backdrop can take a [shape and a grain](#shape-and-grain), and
+  [one element](#keeping-an-element-sharp) can stay sharp.
+- "Reduce blur effects" and `FLAG_SECURE` are respected.
 
 ## Sources
 
@@ -216,16 +234,23 @@ A new `UnderlaySource` may appear in any release, so a `when` over it needs an `
 
 ## Sample
 
-One overlay per window kind, with the active source and a radius slider:
-
 ```bash
 ./gradlew :sample:installDebug
 ```
 
-## Contributing
+The sample has one overlay per window kind, with the active source and a radius slider.
 
-[CONTRIBUTING.md](CONTRIBUTING.md). The most useful report is which source your device reached.
-Contributions are covered by the [CLA](CLA.md).
+## Documentation
+
+| Page | What is in it |
+|------|---------------|
+| [How it works](docs/how-it-works.md) | The windows, the system blur, the snapshot and the blur math |
+| [How to blur what's behind a Compose dialog](docs/article-window-boundary.md) | An article on why a blur stops at the edge of a window |
+| [Changelog](CHANGELOG.md) | What changed in each release |
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers how to build the project and what to check before a pull
+request. The most useful report is which source your device reached. Contributions are covered by
+the [CLA](CLA.md).
 
 ## License
 

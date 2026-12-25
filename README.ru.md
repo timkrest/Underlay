@@ -1,13 +1,32 @@
+<div align="center">
+
 # Underlay
 
-[![Maven Central](https://img.shields.io/maven-central/v/com.timkrest/underlay?label=Maven%20Central)](https://central.sonatype.com/artifact/com.timkrest/underlay)
+Размытая подложка для диалогов, попапов и шторок, которые живут в своём окне.<br>
+Системное размытие там, где оно есть, и размытый снимок во всех остальных случаях.
+
+[![Maven Central](https://img.shields.io/maven-central/v/com.timkrest/underlay)](https://central.sonatype.com/artifact/com.timkrest/underlay)
 [![CI](https://github.com/timkrest/Underlay/actions/workflows/ci.yml/badge.svg)](https://github.com/timkrest/Underlay/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![API 23+](https://img.shields.io/badge/API-23%2B-brightgreen)](https://developer.android.com/tools/releases/platforms)
 
-[English version](README.md)
+[English](README.md) · [Русский](README.ru.md)
 
-Размытая подложка для диалогов и оверлеев, которые живут в своём окне, начиная с API 23.
+<img src="docs/demo.gif" alt="Sample над размытой лентой: диалог, попап, нижняя шторка и View-диалог, затем два оверлея с цветом fallback" width="300">
 
-<img src="docs/demo.gif" width="300" alt="Sample на Galaxy S25: диалог, popup, нижняя шторка и View-диалог над размытой лентой, затем прозрачная активити и оверлей в том же окне с цветом fallback">
+</div>
+
+На записи sample на Galaxy S25: диалог, попап, нижняя шторка и View-диалог над лентой. Последним
+двум оверлеям, прозрачной активити и оверлею внутри окна активити, размывать там нечего, и они
+рисуют цвет `fallback`.
+
+## Быстрый старт
+
+```kotlin
+dependencies {
+    implementation("com.timkrest:underlay:0.9.0")
+}
+```
 
 ```kotlin
 Dialog(
@@ -31,6 +50,8 @@ Dialog(
 }
 ```
 
+`minSdk 23`, байткод Java 11. Compose runtime и UI подключаются как `api`.
+
 ## Зачем
 
 `Dialog` живёт в отдельном окне, и `Modifier.blur()` внутри него не достаёт до активити под ним
@@ -38,20 +59,18 @@ Dialog(
 активити: через `FLAG_BLUR_BEHIND` на API 31+, размытым снимком в остальных случаях. Compose UI 1.13
 добавляет `blurBehindRadius`, он ставит тот же флаг API 31+.
 
-В отличие от haze, помечать Compose-дерево не нужно. Под оверлеем могут быть View или чужой код, а
-сам оверлей может быть View-`Dialog` или `PopupWindow`.
+## Возможности
 
-[Как это устроено](docs/how-it-works.ru.md), [статья](docs/article-window-boundary.ru.md).
-
-## Установка
-
-```kotlin
-dependencies {
-    implementation("com.timkrest:underlay:0.9.0")
-}
-```
-
-`minSdk 23`, байткод Java 11. Compose runtime и UI подключаются как `api`.
+- Compose-`Dialog`, `Popup` и `ModalBottomSheet`, [View](#view)-`Dialog`, `DialogFragment` и
+  `PopupWindow`.
+- Экран под оверлеем может быть из View или чужого кода. В отличие от haze, помечать в нём ничего не
+  нужно.
+- Подложка умеет [следовать за экраном под ней](#состояние-и-обновление), когда тот прокручивается
+  или анимируется.
+- Размытие умеет [следовать за жестом](#размытие-за-жестом), например за predictive back.
+- Подложке можно задать [форму и зерно](#форма-и-зерно), а [один элемент](#резкий-элемент) оставить
+  резким.
+- "Reduce blur effects" и `FLAG_SECURE` учитываются.
 
 ## Источники
 
@@ -212,14 +231,21 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 
 ## Сэмпл
 
-По оверлею на каждый вид окна, с активным источником и слайдером радиуса:
-
 ```bash
 ./gradlew :sample:installDebug
 ```
 
-## Как поучаствовать
+В нём по оверлею на каждый вид окна, с активным источником и слайдером радиуса.
 
+## Документация
+
+| Страница | Что в ней |
+|----------|-----------|
+| [Как это устроено](docs/how-it-works.ru.md) | Окна, системное размытие, снимок и математика размытия |
+| [Как заблюрить фон за диалогом в Compose](docs/article-window-boundary.ru.md) | Статья о том, почему размытие кончается на краю окна |
+| [Changelog](CHANGELOG.md) | Что изменилось в каждом релизе |
+
+Как собрать проект и что проверить перед пул-реквестом, написано в
 [CONTRIBUTING.md](CONTRIBUTING.md). Полезнее всего отчёт о том, какой источник выбрался на вашем
 устройстве. Вклад покрывается [CLA](CLA.md).
 
