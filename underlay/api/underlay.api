@@ -31,7 +31,6 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun getFallback ()I
 	public final fun getLiveSnapshot ()Z
 	public final fun getNoise ()F
-	public final fun getOnSourceChange ()Lcom/timkrest/underlay/ViewUnderlay$OnSourceChangeListener;
 	public final fun getOverlayWindow ()Landroid/view/Window;
 	public final fun getSource ()Lcom/timkrest/underlay/UnderlaySource;
 	public final fun getTint ()I
@@ -42,7 +41,6 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun setFallback (I)V
 	public final fun setLiveSnapshot (Z)V
 	public final fun setNoise (F)V
-	public final fun setOnSourceChange (Lcom/timkrest/underlay/ViewUnderlay$OnSourceChangeListener;)V
 	public final fun setOverlayWindow (Landroid/view/Window;)V
 	public final fun setTint (I)V
 }

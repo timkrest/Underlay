@@ -4,6 +4,7 @@
 
 package com.timkrest.underlay
 
+import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.Window
@@ -11,6 +12,8 @@ import androidx.annotation.ColorInt
 import androidx.annotation.MainThread
 import androidx.annotation.Px
 import androidx.compose.ui.platform.AndroidUiDispatcher
+import androidx.compose.ui.unit.IntSize
+import androidx.core.graphics.Insets
 import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +41,7 @@ public class ViewUnderlay internal constructor(
     tint: Int,
     fallback: Int,
     liveSnapshot: Boolean,
-    onSourceChange: OnSourceChangeListener?,
+    private val onSourceChange: OnSourceChangeListener?,
 ) {
 
     public fun interface OnSourceChangeListener {
@@ -115,8 +118,6 @@ public class ViewUnderlay internal constructor(
             rebind()
         }
 
-    public var onSourceChange: OnSourceChangeListener? = onSourceChange
-
     public val source: UnderlaySource? get() = binding?.controller?.source
 
     init {
@@ -137,7 +138,7 @@ public class ViewUnderlay internal constructor(
         view.removeOnAttachStateChangeListener(attachListener)
         unbind()
         if (view.getTag(R.id.underlay_view_underlay) === this) view.setTag(R.id.underlay_view_underlay, null)
-        if (view.background === drawable) view.background = previousBackground
+        if (view.background === drawable) view.replaceBackgroundKeepingPadding(previousBackground)
     }
 
     private fun bind() {
@@ -148,8 +149,8 @@ public class ViewUnderlay internal constructor(
             view = view,
             ownWindow = overlayWindow,
             scope = scope,
-            clip = { drawable.clip },
-            onSourceChange = ::onSourceReported,
+            clip = { drawable.clipFor(IntSize(view.width, view.height)) },
+            onSourceChange = { source -> onSourceChange?.onSourceChange(source) },
             onRedraw = drawable::invalidateSelf,
         )
         binding = Binding(scope, controller)
@@ -172,8 +173,23 @@ public class ViewUnderlay internal constructor(
         binding.controller.release()
         binding.scope.cancel()
     }
+}
 
-    private fun onSourceReported(source: UnderlaySource) {
-        onSourceChange?.onSourceChange(source)
+private fun View.replaceBackgroundKeepingPadding(replacement: Drawable?) {
+    val padding = paddingInsets()
+    val isRelative = isPaddingRelative
+
+    background = replacement
+    if (paddingInsets() == padding) return
+
+    setPadding(0, 0, 0, 0)
+    val scrollbars = paddingInsets()
+    val own = Insets.subtract(padding, scrollbars)
+    when {
+        !isRelative -> setPadding(own.left, own.top, own.right, own.bottom)
+        layoutDirection == View.LAYOUT_DIRECTION_RTL -> setPaddingRelative(own.right, own.top, own.left, own.bottom)
+        else -> setPaddingRelative(own.left, own.top, own.right, own.bottom)
     }
 }
+
+private fun View.paddingInsets(): Insets = Insets.of(paddingLeft, paddingTop, paddingRight, paddingBottom)

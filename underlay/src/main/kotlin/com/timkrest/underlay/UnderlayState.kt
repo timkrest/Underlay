@@ -19,22 +19,24 @@ public class UnderlayState {
     public var source: UnderlaySource? by mutableStateOf(null)
         private set
 
-    private var reporter: UnderlayNode? = null
+    private val sources = LinkedHashMap<UnderlayNode, UnderlaySource>()
 
     public fun refresh() {
         refreshes++
     }
 
-    internal fun report(reporter: UnderlayNode, source: UnderlaySource?) {
-        this.reporter = reporter
-        this.source = source
+    internal fun report(reporter: UnderlayNode, source: UnderlaySource) {
+        sources[reporter] = source
+        showLatestOverlay()
     }
 
     internal fun withdraw(reporter: UnderlayNode) {
-        if (this.reporter !== reporter) return
+        sources.remove(reporter)
+        showLatestOverlay()
+    }
 
-        this.reporter = null
-        source = null
+    private fun showLatestOverlay() {
+        source = sources.values.lastOrNull()
     }
 }
 

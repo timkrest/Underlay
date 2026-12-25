@@ -4,6 +4,7 @@ package com.timkrest.underlay
 
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.view.View
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -35,6 +36,12 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
     private val painter = UnderlayPainter()
     private val bounds = Rect()
+    private var ownerView: View? = null
+    private val ownerAttachListener = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(attached: View) = bind(attached)
+
+        override fun onViewDetachedFromWindow(detached: View) = unbind()
+    }
     private var controller: UnderlayController? = null
     private var configuration: Configuration? = null
     private var refreshes = 0
@@ -45,13 +52,16 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
     override fun onAttach() {
         readRecaptureTriggers()
-        bind()
+        val view = requireView()
+        ownerView = view
+        view.addOnAttachStateChangeListener(ownerAttachListener)
+        if (view.isAttachedToWindow) bind(view)
     }
 
     override fun onDetach() {
-        controller?.release()
-        controller = null
-        element.state?.withdraw(this)
+        ownerView?.removeOnAttachStateChangeListener(ownerAttachListener)
+        ownerView = null
+        unbind()
         configuration = null
     }
 
@@ -76,7 +86,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         if (previous.liveSnapshot != element.liveSnapshot) controller?.setLive(element.liveSnapshot)
         if (previous.state !== element.state) {
             previous.state?.withdraw(this)
-            element.state?.report(this, controller?.source)
+            controller?.source?.let { source -> element.state?.report(this, source) }
             readRecaptureTriggers()
         }
         if (!element.paintsLike(previous)) invalidateDraw()
@@ -97,9 +107,11 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         drawContent()
     }
 
-    private fun bind() {
+    private fun bind(view: View) {
+        if (controller != null) return
+
         val controller = UnderlayController(
-            view = requireView(),
+            view = view,
             ownWindow = null,
             scope = coroutineScope,
             offsetInView = { requireLayoutCoordinates().positionInRoot() },
@@ -109,6 +121,12 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         )
         this.controller = controller
         controller.start(blurRadiusInPx(), element.liveSnapshot)
+    }
+
+    private fun unbind() {
+        controller?.release()
+        controller = null
+        element.state?.withdraw(this)
     }
 
     private fun clipFor(size: IntSize): UnderlayClip? {

@@ -5,10 +5,12 @@ package com.timkrest.underlay
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,6 +24,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @RunWith(AndroidJUnit4::class)
@@ -131,6 +134,45 @@ class UnderlaySourceTest {
         compose.waitForIdle()
 
         assertEquals(UnderlaySource.Fallback, state.source, "the closing popup wiped the state of its successor")
+    }
+
+    @Test
+    fun closingTheLaterOverlayLeavesTheStateToTheEarlierOne() = assertTheStateOutlivesOneOverlay(closesTheLater = true)
+
+    @Test
+    fun closingTheEarlierOverlayLeavesTheStateToTheLaterOne() = assertTheStateOutlivesOneOverlay(closesTheLater = false)
+
+    private fun assertTheStateOutlivesOneOverlay(closesTheLater: Boolean) {
+        val state = UnderlayState()
+        val hasEarlier = mutableStateOf(true)
+        val hasLater = mutableStateOf(false)
+        compose.setContent {
+            if (hasEarlier.value) SharingBackdrop(state)
+            if (hasLater.value) inPopup { SharingBackdrop(state) }
+        }
+        compose.waitForIdle()
+        assertEquals(UnderlaySource.Fallback, state.source)
+        compose.runOnIdle { hasLater.value = true }
+        compose.awaitOrFail({ "the later overlay never took the state, it has ${state.source}" }) { state.source?.isBackdrop() == true }
+
+        compose.runOnIdle { (if (closesTheLater) hasLater else hasEarlier).value = false }
+        compose.waitForIdle()
+
+        if (closesTheLater) {
+            assertEquals(UnderlaySource.Fallback, state.source)
+        } else {
+            assertTrue(state.source?.isBackdrop() == true, "the state has ${state.source}")
+        }
+        compose.runOnIdle {
+            hasEarlier.value = false
+            hasLater.value = false
+        }
+        compose.awaitOrFail({ "the state kept ${state.source} after both overlays closed" }) { state.source == null }
+    }
+
+    @Composable
+    private fun SharingBackdrop(state: UnderlayState) {
+        Box(Modifier.size(BACKDROP_SIZE).blurredUnderlay(16.dp, TINT, fallback = Color.DarkGray, state = state))
     }
 
     private fun assertTheSnapshotTakesOverFrom(overlay: Overlay) {

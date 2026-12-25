@@ -44,7 +44,7 @@ internal class UnderlayDrawable(
     var cornerRadius: Float? = null
         set(value) {
             field = value
-            clip = clipOf(bounds)
+            clip = null
             invalidateSelf()
         }
 
@@ -54,10 +54,16 @@ internal class UnderlayDrawable(
             invalidateSelf()
         }
 
-    var clip: UnderlayClip? = null
-        private set
+    private var clip: UnderlayClip? = null
+
+    fun clipFor(size: IntSize): UnderlayClip? {
+        val cornerRadius = cornerRadius ?: return null
+
+        return clip?.takeIf { it.size == size } ?: UnderlayClip.roundRect(size, cornerRadius).also { clip = it }
+    }
 
     override fun draw(canvas: Canvas) {
+        val clip = clipFor(IntSize(bounds.width(), bounds.height()))
         painter.draw(canvas, bounds, controller, tintColor, fallbackColor, clip?.path, noise, drawableAlpha)
     }
 
@@ -75,20 +81,21 @@ internal class UnderlayDrawable(
 
     override fun onBoundsChange(bounds: Rect) {
         previousBackground?.bounds = bounds
-        clip = clipOf(bounds)
     }
 
-    private fun clipOf(bounds: Rect): UnderlayClip? {
-        val cornerRadius = cornerRadius ?: return null
-
-        return UnderlayClip.roundRect(bounds.left, bounds.top, IntSize(bounds.width(), bounds.height()), cornerRadius)
-    }
+    override fun onLayoutDirectionChanged(layoutDirection: Int): Boolean =
+        previousBackground?.setLayoutDirection(layoutDirection) == true
 
     override fun getOutline(outline: Outline) {
         if (previousBackground != null) previousBackground.getOutline(outline) else super.getOutline(outline)
     }
 
-    override fun getPadding(padding: Rect): Boolean = previousBackground?.getPadding(padding) ?: super.getPadding(padding)
+    override fun getPadding(padding: Rect): Boolean {
+        val overwritesViewPadding = false
+        if (previousBackground == null) padding.setEmpty() else previousBackground.getPadding(padding)
+
+        return overwritesViewPadding
+    }
 
     override fun getIntrinsicWidth(): Int = previousBackground?.intrinsicWidth ?: super.getIntrinsicWidth()
 

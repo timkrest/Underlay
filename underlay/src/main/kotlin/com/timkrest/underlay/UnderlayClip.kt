@@ -29,8 +29,8 @@ internal class UnderlayClip(val path: Path, val size: IntSize, val uniformCorner
             return UnderlayClip(path, size, outline.uniformCornerRadiusOver(size.toSize()))
         }
 
-        fun roundRect(left: Int, top: Int, size: IntSize, cornerRadiusPx: Float): UnderlayClip {
-            val rect = RectF(left.toFloat(), top.toFloat(), (left + size.width).toFloat(), (top + size.height).toFloat())
+        fun roundRect(size: IntSize, cornerRadiusPx: Float): UnderlayClip {
+            val rect = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
             val path = Path().apply { addRoundRect(rect, cornerRadiusPx, cornerRadiusPx, Path.Direction.CW) }
 
             return UnderlayClip(path, size, cornerRadiusPx)
