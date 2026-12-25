@@ -52,19 +52,18 @@ internal class UnderlayController(
     private val fader = SnapshotFader(onMain, onRedraw)
     private val windowManager = view.context.getSystemService<WindowManager>()
     private val windows = UnderlayWindows.resolve(view, windowManager, ownWindow)
-    private val liveHost = liveHostOrNull(windows.host, view, ::mayBlurHost)
     private val liveRedraw = NextFrame(onRedraw)
     private val backdrop = UnderlayBackdrop(
         systemBlur = crossWindowBlurOrNull(windows.overlay, windowManager),
         snapshot = windows.host?.let { host ->
             { onChange -> HostSnapshot(WindowCapture(host, ::mayBlurHost), bestSnapshotBlurFor(view), onMain, onChange) }
         },
-        liveHost = liveHost,
+        liveHost = liveHostOrNull(windows.host, view, ::mayBlurHost),
         hostEvents = windows.host?.let { host ->
             { onResize, onDraw -> DecorViewEvents(host.decorView, onResize, onDraw, ::recheckHost) }
         },
         onChange = ::onBackdropChange,
-        onLiveHostDrawn = ::onLiveHostDrawn,
+        onLiveHostDrawn = liveRedraw::request,
     )
     private val observedTree = view.viewTreeObserver
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
@@ -144,11 +143,6 @@ internal class UnderlayController(
 
         redrawnOrigin = origin
         onRedraw()
-    }
-
-    private fun onLiveHostDrawn() {
-        liveHost?.recordIfMissing()
-        liveRedraw.request()
     }
 
     private fun blurArea(): BlurArea {

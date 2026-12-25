@@ -10,7 +10,5 @@ internal object CaptureScale {
 
     fun snapshotCeil(hostPixels: Int): Int = -(-hostPixels).floorDiv(DOWNSCALE)
 
-    fun hostPixels(snapshotPixels: Int): Int = snapshotPixels * DOWNSCALE
-
     fun snapshotSigma(hostSigma: Float): Float = hostSigma / DOWNSCALE
 }

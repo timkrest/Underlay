@@ -489,6 +489,21 @@ class UnderlayBackdropTest {
     }
 
     @Test
+    fun `a hidden live host stays the source until it shows again`() = withLiveHost {
+        start(isLive = true)
+
+        liveHost.isHidden = true
+        liveHost.isDrawable = false
+        recheckHost()
+        liveHost.isHidden = false
+        liveHost.isDrawable = true
+        recheckHost()
+
+        assertEquals(listOf(UnderlaySource.Snapshot), reportedSources)
+        assertTrue(host.requests.isEmpty(), "a host in the background was captured")
+    }
+
+    @Test
     fun `a live host no longer secure is drawn again`() = withLiveHost {
         start(isLive = true)
         turnSecure()

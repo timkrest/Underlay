@@ -151,6 +151,7 @@ public class ViewUnderlay internal constructor(
 
     private fun bind() {
         if (isRemoved || binding != null || !view.isAttachedToWindow) return
+        if (view.background !== drawable) return remove()
 
         val scope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
         val controller = UnderlayController(

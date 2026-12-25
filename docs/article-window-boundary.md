@@ -107,7 +107,10 @@ reachable after all: a modifier inside the dialog's composition can't draw what'
 
 `PixelCopy.request(window, bitmap, callback, handler)` copies a window's content into a bitmap. The
 `Window` overload has been around since API 26. It reads straight off the surface, so hardware
-bitmaps don't bother it.
+bitmaps don't bother it. The callback makes it look asynchronous, but up to Android 13 `request()`
+holds the calling thread until the copy is done. Moving it off the main thread is a trap: if the
+window closes meanwhile, its surface is gone, and on Android 9 the process dies in native code,
+where no `catch` helps.
 
 Below API 26 all that's left is `decorView.draw(canvas)` into a software canvas, and it has a catch.
 `draw()` throws
@@ -137,31 +140,31 @@ The blur itself depends on the API level:
   whatever the radius.
 
 The downscale has a trap of its own. Ask `PixelCopy` for a quarter-size bitmap and it samples
-bilinearly, so it reads four pixels out of every sixteen: a thin line comes out at double strength or
-not at all depending on where it falls, and text shimmers while the list scrolls. Copying at half the
-size and averaging pairs of pixels once more fixes that, because at exactly 2:1 the bilinear sample
-is the average.
+bilinearly, so it reads four pixels out of every sixteen: a thin line comes out at double strength
+or not at all depending on where it falls, and text shimmers while the list scrolls. Copying at half
+the size and averaging pairs of pixels once more fixes that, because at exactly 2:1 the bilinear
+sample is the average.
 
-`blurRadius` is the radius `RenderEffect.createBlurEffect` takes, and it becomes a Gaussian sigma the
-same way, `sigma = 0.57735·radius + 0.5`, scaled down to the ×4 capture. On the CPU three boxes of
-radius `r` give
+`blurRadius` is the radius `RenderEffect.createBlurEffect` takes, and it becomes a Gaussian sigma
+the same way, `sigma = 0.57735·radius + 0.5`, scaled down to the ×4 capture. On the CPU three boxes
+of radius `r` give
 
 ```
 sigma = sqrt(r·(r + 1))
 ```
 
 and a whole `r` hits only a few sigmas: below about 4 px there would be no blur at all, and a radius
-slider would move in steps. So each box also takes a fraction of one more pixel on either side, which
-makes sigma continuous for the price of two multiplications.
+slider would move in steps. So each box also takes a fraction of one more pixel on either side,
+which makes sigma continuous for the price of two multiplications.
 
 `blurBehindRadius` takes the same number but not the same filter. SurfaceFlinger has its own, and on
 stock Android it comes out weaker: on the emulators it was about three quarters of that sigma on
-Android 14 and 0.7 to 0.95 on Android 17. You can see it when battery saver moves an open overlay from the system
-blur to the snapshot.
+Android 14 and 0.7 to 0.95 on Android 17. You can see it when battery saver moves an open overlay
+from the system blur to the snapshot.
 
-The boxes average premultiplied channels. If you average the unpremultiplied ones, a
-transparent neighbor drags its color into the result and you get a colored fringe along the edge
-of a translucent window.
+The boxes average premultiplied channels. If you average the unpremultiplied ones, a transparent
+neighbor drags its color into the result and you get a colored fringe along the edge of a
+translucent window.
 
 ## Before the snapshot arrives, and when it never does
 

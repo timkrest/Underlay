@@ -48,7 +48,7 @@ class SnapshotBlurTest {
     fun aStrongBlurOnTheCpuStaysCentredOnTheSeam() {
         val blurred = BoxBlurOnCpu().imageOf(halves(), SIGMA).onSoftwareCanvas()
 
-        for (distance in 1..CaptureScale.hostPixels(16)) {
+        for (distance in 1..16 * CaptureScale.DOWNSCALE) {
             val before = blurred.pixelAt(SEAM_PX - distance, CENTER_PX)
             val after = blurred.pixelAt(SEAM_PX + distance - 1, CENTER_PX)
             assertEquals(before.red, after.blue, absoluteTolerance = 0.02f, "$distance px from the seam")
@@ -58,7 +58,7 @@ class SnapshotBlurTest {
     @Test
     fun aStrongBlurOnTheCpuCoversAnOddCaptureToItsEdge() {
         val blurred = BoxBlurOnCpu().imageOf(halves(CAPTURE_PX - 1), SIGMA).onSoftwareCanvas()
-        val lastPx = CaptureScale.hostPixels(CAPTURE_PX - 1) - 1
+        val lastPx = (CAPTURE_PX - 1) * CaptureScale.DOWNSCALE - 1
 
         assertEquals(Color.Blue, blurred.pixelAt(lastPx, lastPx))
     }
@@ -170,11 +170,11 @@ class SnapshotBlurTest {
         const val WEAKEST_SIGMA = 0.56f
         const val CAPTURE_PX = 64
         const val NOTICEABLE = 0.1f
-        val VIEW_PX = CaptureScale.hostPixels(CAPTURE_PX)
+        const val VIEW_PX = CAPTURE_PX * CaptureScale.DOWNSCALE
         val CENTER_PX = VIEW_PX / 2
         val SEAM_PX = VIEW_PX / 2
         val AROUND_THE_SEAM_PX = SEAM_PX + 2
-        val BESIDE_THE_SEAM_PX = SEAM_PX + CaptureScale.hostPixels(3)
+        val BESIDE_THE_SEAM_PX = SEAM_PX + 3 * CaptureScale.DOWNSCALE
         val MIXED = 0.15f..0.85f
     }
 }

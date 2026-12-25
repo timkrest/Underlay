@@ -185,6 +185,8 @@ internal class FakeHostWindowEvents : HostWindowEvents {
 
 internal class FakeLiveHost(override var isDrawable: Boolean) : LiveHost {
 
+    override var isHidden = false
+
     var discards = 0
         private set
     var isStale = false

@@ -8,6 +8,8 @@ internal interface LiveHost : HostImage {
 
     val isDrawable: Boolean
 
+    val isHidden: Boolean
+
     fun markStale()
 
     fun recordIfMissing()

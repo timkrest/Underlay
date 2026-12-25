@@ -41,23 +41,18 @@ internal class HostSnapshot(
 
     fun capture(sigma: Float) {
         this.sigma = sigma
+        isCaptureWanted = true
         when (host.access) {
-            HostAccess.Open -> {
-                isCaptureWanted = true
-                replaceWork { captureWhileWanted() }
-            }
-            HostAccess.Hidden -> isCaptureWanted = true
+            HostAccess.Open -> startCapturing()
+            HostAccess.Hidden -> Unit
             HostAccess.Forbidden -> conceal()
         }
     }
 
     fun captureWhenIdle(sigma: Float) {
-        if (isBusy) {
-            this.sigma = sigma
-            isCaptureWanted = true
-        } else {
-            capture(sigma)
-        }
+        this.sigma = sigma
+        isCaptureWanted = true
+        if (!isBusy && host.access == HostAccess.Open) startCapturing()
     }
 
     fun recheckHost() {
@@ -94,6 +89,8 @@ internal class HostSnapshot(
         isCaptureWanted = true
         if (!hadFallenBack) onChange()
     }
+
+    private fun startCapturing() = replaceWork { captureWhileWanted() }
 
     private fun isImageUpToDate(): Boolean = image != null && imageSigma == sigma
 

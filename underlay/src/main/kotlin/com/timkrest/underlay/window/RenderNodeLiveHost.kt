@@ -11,7 +11,6 @@ import android.view.View
 import android.view.Window
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.unit.IntOffset
-import androidx.core.view.ancestors
 import com.timkrest.underlay.blur.BlurredNode
 import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.LiveHost
@@ -40,6 +39,8 @@ private class RenderNodeLiveHost(
     override var sigma = 0f
 
     override val isDrawable: Boolean get() = mayShowHost() && decorView.isDrawable() && overlay.isDrawnOnTheGpu()
+
+    override val isHidden: Boolean get() = mayShowHost() && !decorView.isDrawable()
 
     override fun markStale() {
         isStale = true
@@ -102,8 +103,3 @@ private class RenderNodeLiveHost(
         return regionUnderOverlay.intersect(0, 0, hostContent.width, hostContent.height)
     }
 }
-
-private fun View.isDrawnOnTheGpu(): Boolean =
-    isHardwareAccelerated && !hasSoftwareLayer && ancestors.none { it is View && it.hasSoftwareLayer }
-
-private val View.hasSoftwareLayer: Boolean get() = layerType == View.LAYER_TYPE_SOFTWARE

@@ -54,8 +54,10 @@ internal class PixelBuffers {
     fun resize(size: Int) {
         if (pixels.size == size) return
 
-        pixels = IntArray(size)
-        scratch = IntArray(size)
+        val resizedPixels = IntArray(size)
+        val resizedScratch = IntArray(size)
+        pixels = resizedPixels
+        scratch = resizedScratch
     }
 }
 

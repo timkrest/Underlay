@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ class ReshownPopupWindowTest {
     private val reported = CopyOnWriteArrayList<UnderlaySource>()
     private var hostColor by mutableStateOf(Color.Red)
     private var hasUnderlay by mutableStateOf(true)
+    private var progress by mutableFloatStateOf(1f)
     private lateinit var content: ComposeView
     private lateinit var popup: PopupWindow
 
@@ -103,6 +105,28 @@ class ReshownPopupWindowTest {
     }
 
     @Test
+    fun theNextWindowStillFollowsTheGesture() {
+        systemBlur.switchOff()
+        showAgainOver(Color.Red)
+
+        progress = 0f
+
+        awaitCenterOf(Color.Red)
+    }
+
+    @Test
+    fun theNextWindowStillRefreshes() {
+        systemBlur.switchOff()
+        showAgainOver(Color.Red)
+        hostColor = Color.Blue
+        compose.waitForIdle()
+
+        compose.runOnUiThread { underlay.refresh() }
+
+        awaitBackdropOf(Color.Blue)
+    }
+
+    @Test
     fun theSourceIsNullBetweenTheWindows() {
         show()
         awaitBackdrop()
@@ -133,6 +157,7 @@ class ReshownPopupWindowTest {
         tint = TINT,
         fallback = BEHIND_THE_BACKDROP,
         state = underlay,
+        progress = { progress },
         onSourceChange = { reported += it },
     )
 
@@ -156,9 +181,18 @@ class ReshownPopupWindowTest {
         }
     }
 
-    private fun awaitBackdropOf(host: Color) {
-        val expected = host.tinted(TINT)
-        compose.awaitOrFail({ "no $expected backdrop, reported $reported" }) {
+    private fun showAgainOver(host: Color) {
+        show()
+        awaitBackdropOf(host)
+        dismiss()
+        show()
+        awaitBackdropOf(host)
+    }
+
+    private fun awaitBackdropOf(host: Color) = awaitCenterOf(host.tinted(TINT))
+
+    private fun awaitCenterOf(expected: Color) {
+        compose.awaitOrFail({ "no $expected at the centre, reported $reported" }) {
             val center = centerOnScreen ?: return@awaitOrFail false
             screenshot().colorAt(center).matches(expected)
         }

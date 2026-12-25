@@ -310,6 +310,19 @@ class LiveUnderlayTest {
     fun aLiveUnderlayComesBackFromTheBackground() = assertTheBackdropComesBackFromTheBackground(liveSnapshot = true)
 
     @Test
+    fun theBackgroundLeavesTheSourceOfALiveUnderlayAlone() {
+        showViewHost()
+        showInPopupWindow()
+        awaitTheLiveHost()
+        val reportedBeforeLeaving = reported.toList()
+
+        compose.whileInTheBackground { }
+        awaitBackdropOf(HOST)
+
+        assertEquals(reportedBeforeLeaving, reported.toList())
+    }
+
+    @Test
     fun aSnapshotComesBackFromTheBackground() = assertTheBackdropComesBackFromTheBackground(liveSnapshot = false)
 
     @Test

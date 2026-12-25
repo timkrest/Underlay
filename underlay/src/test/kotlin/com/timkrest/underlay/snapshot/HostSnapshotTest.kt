@@ -89,6 +89,19 @@ class HostSnapshotTest {
     }
 
     @Test
+    fun `a host draw over a host just turned secure reports nothing until the next check`() = withSnapshot { snapshot ->
+        snapshot.capture(SIGMA)
+        host.landNext()
+        host.access = HostAccess.Forbidden
+
+        snapshot.captureWhenIdle(SIGMA)
+        assertEquals(UnderlaySource.Snapshot, reports.last(), "an overlay removed from this report would crash the host's draw")
+
+        snapshot.recheckHost()
+        assertEquals(UnderlaySource.Fallback, reports.last())
+    }
+
+    @Test
     fun `an explicit capture drops the one in flight`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         val stale = host.requests.single()

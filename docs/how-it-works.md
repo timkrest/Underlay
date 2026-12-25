@@ -37,10 +37,19 @@ composable still fills the window and that the shape still has one corner radius
 The host window is copied at a quarter of its size once the requested frame is drawn: with
 `PixelCopy` on API 26+, with `decorView.draw()` below. `PixelCopy` reads four pixels out of sixteen
 when it shrinks a window that far, so text would shimmer as it scrolls; it copies at half the size
-instead, and the copy is averaged down to a quarter. The copy is blurred with `RenderEffect` on API
-31+ and with a triple box blur on `Dispatchers.Default` below. Until the snapshot is ready
-only the tint is drawn; the first snapshot fades in over 200 ms. A failed recapture keeps the old
-snapshot unless the host has resized.
+instead, and the copy is averaged down to a quarter. Up to Android 13 `PixelCopy.request` holds the
+thread that calls it until the copy is done, and still it is called on the main one: only that
+thread releases the window's surface, and a surface released in the middle of a request kills the
+process in native code on Android 9. The copy is blurred with `RenderEffect` on API 31+ and with a
+triple box blur on `Dispatchers.Default` below. Until the snapshot is ready only the tint is drawn;
+the first snapshot fades in over 200 ms. A failed recapture keeps the old snapshot unless the host
+has resized.
+
+A capture the host refuses is a different case from one that fails. A host in the background is
+captured on its first frame back, and the old snapshot stays until then. A secure host under an
+insecure overlay, or a user who has reduced blur effects, drops the snapshot at once, and the
+capture is taken when the refusal ends. Underlay checks for that before every frame of the host and
+of the overlay, so nothing polls.
 
 On API 31+ the overlay blurs the copy as it draws it: the copy is recorded once into a `RenderNode`,
 and a new radius only replaces the node's effect. The platform keeps the blurred result until the
@@ -54,16 +63,20 @@ A live snapshot on API 31+ is not a copy. The overlay records the host's decor v
 its size into a `RenderNode`, which keeps references to the host's own render nodes, and draws it
 through a second node that carries the `RenderEffect` blur and covers only the overlay's area plus
 three sigmas, as far as the blur reaches. It redraws in the frame after each host frame, and an
-overlay that redraws over a still host reuses the last recording and its blur. The host is recorded
-only while it has nothing left to draw (`View.isDirty` is false), so the overlay never
-records a view the host has yet to record itself; otherwise the previous recording is drawn again.
-Its nodes are shared with the host, so the overlay's renderer can apply a change the host has made
-but not drawn yet, and the host would then not repaint that area; the overlay invalidates the host
-decor in that case, and the host repaints its whole window. A host with a visible `SurfaceView`,
-`TextureView` or `WebView`, whose pixels are not in the render nodes, a secure host under an
-insecure overlay, and an overlay window without hardware acceleration are captured as above. A
-single software draw of a live overlay, such as `View.drawToBitmap`, gets only the tint. The host
-tree is checked for such views on every host frame, so one scrolled into a list counts too.
+overlay that redraws over a still host reuses the last recording and its blur. That redraw is asked
+for in the animation phase of the next frame, before the host has changed anything for it. The host
+is recorded while it has nothing left to draw (`View.isDirty` is false), so the overlay doesn't
+record a view the host has yet to record itself; otherwise the previous recording is drawn again.
+The first recording, and the first after a resize, doesn't wait for that, but never happens between
+a layout request and the layout: the host is then recorded at its own next draw. Its nodes are
+shared with the host, so the overlay's renderer can apply a change the host has made but not drawn
+yet, and the host would then not repaint that area; the overlay invalidates the host decor in that
+case, and the host repaints its whole window. A host with a visible `SurfaceView`, `TextureView` or
+`WebView`, whose pixels are not in the render nodes, a secure host under an insecure overlay, and an
+overlay drawn in software, by its window or by a `LAYER_TYPE_SOFTWARE` on the view or a parent, are
+captured as above. A single software draw of a live overlay, such as `View.drawToBitmap`, gets only
+the tint. The host tree is checked for such views on every host frame, so one scrolled into a list
+counts too.
 
 `blurRadius` is the radius `Modifier.blur`, `blurBehindRadius` and `RenderEffect.createBlurEffect`
 take, in window pixels. The snapshot turns it into the platform's Gaussian sigma,
@@ -71,10 +84,10 @@ take, in window pixels. The snapshot turns it into the platform's Gaussian sigma
 `Modifier.blur`. The box blur weighs the edges of its boxes, so it hits that sigma instead of the
 nearest whole box, and from a radius of about 27 px it runs on a copy half the size.
 
-`SystemBlur` is the system compositor's own filter and comes out weaker for the same radius: on
-the stock Android 14 emulator it reaches about three quarters of that sigma, on Android 17 between
-0.7 and 0.95 depending on the radius. Vendors may ship yet another filter, so Underlay passes the radius on as it
-is.
+`SystemBlur` is the system compositor's own filter and comes out weaker for the same radius: on the
+stock Android 14 emulator it reaches about three quarters of that sigma, on Android 17 between 0.7
+and 0.95 depending on the radius. Vendors may ship yet another filter, so Underlay passes the radius
+on as it is.
 
 ## Scope
 

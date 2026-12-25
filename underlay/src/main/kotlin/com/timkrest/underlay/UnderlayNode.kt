@@ -38,7 +38,10 @@ internal class UnderlayNode(private var element: UnderlayElement) :
     private val bounds = Rect()
     private var ownerView: View? = null
     private val ownerAttachListener = object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(attached: View) = bind(attached)
+        override fun onViewAttachedToWindow(attached: View) {
+            followObservedState()
+            bind(attached)
+        }
 
         override fun onViewDetachedFromWindow(detached: View) = unbind()
     }

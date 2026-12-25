@@ -109,8 +109,8 @@ internal fun isCrossWindowBlurEnabled(): Boolean {
 
 class SystemBlurRule : ExternalResource() {
 
-    private val batterySaver = GlobalSetting("battery_saver_constants")
-    private val reducedEffects = GlobalSetting("disable_window_blurs")
+    private val batterySaver = DeviceSetting("global", "battery_saver_constants")
+    private val reducedEffects = DeviceSetting("global", "disable_window_blurs")
     private var isSavingBattery = false
 
     override fun after() {
@@ -148,19 +148,28 @@ class SystemBlurRule : ExternalResource() {
     }
 }
 
-private class GlobalSetting(private val name: String) {
+class SoftKeyboardRule : ExternalResource() {
+
+    private val shownWithHardKeyboard = DeviceSetting("secure", "show_ime_with_hard_keyboard")
+
+    override fun before() = shownWithHardKeyboard.set("1")
+
+    override fun after() = shownWithHardKeyboard.restore()
+}
+
+private class DeviceSetting(private val namespace: String, private val name: String) {
 
     private var original: String? = null
 
     fun set(value: String) {
-        if (original == null) original = shell("settings get global $name").trim().ifEmpty { UNSET }
-        shell("settings put global $name $value")
+        if (original == null) original = shell("settings get $namespace $name").trim().ifEmpty { UNSET }
+        shell("settings put $namespace $name $value")
     }
 
     fun restore() {
         val original = original ?: return
         this.original = null
-        shell(if (original == UNSET) "settings delete global $name" else "settings put global $name $original")
+        shell(if (original == UNSET) "settings delete $namespace $name" else "settings put $namespace $name $original")
     }
 }
 

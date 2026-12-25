@@ -7,6 +7,52 @@ version.
 
 ## [Unreleased]
 
+### Added
+
+- `progress` on `Modifier.blurredUnderlay` and `ViewUnderlay`: scales the blur and everything the
+  underlay draws from 0 to 1, for a blur that follows a drag, predictive back or an animation.
+- The accessibility setting "Reduce blur effects" is respected: overlays draw `fallback` while it is
+  on.
+
+### Changed
+
+- `ViewUnderlay.onSourceChange` is gone: pass the listener to `View.blurredUnderlay`.
+- The deprecated `Modifier.blurredUnderlay` overload kept for old binaries is gone: rebuild against
+  this version.
+- An `UnderlayState` shared by several overlays shows the one opened last.
+- While the host animates under a live `Snapshot` on API 31+, it no longer repaints its whole window
+  on every frame.
+- On API 26+ a captured `Snapshot` averages every pixel of the host, so text and thin lines under it
+  don't shimmer as they scroll.
+- Below API 31 the snapshot blur follows `blurRadius` exactly. A radius of a few pixels used to show
+  no blur, and a slider moved in visible steps.
+- Below API 31 a snapshot blur with a radius above about 27 px takes about a quarter of the time.
+
+### Fixed
+
+- A `Snapshot` dropped because the host turned `FLAG_SECURE` comes back once the flag is cleared.
+- An overlay shown, refreshed or moved off `SystemBlur` in the background gets its `Snapshot` on
+  return instead of staying on `fallback` or the old picture.
+- A `blurRadius` set during a capture that then failed was lost.
+- Turning `liveSnapshot` on over a still host left the old snapshot below API 31 and over a
+  `SurfaceView`, `TextureView` or `WebView`.
+- On API 31+ a live `Snapshot` opened over a host that animates on every frame drew only the tint,
+  as did one in a view with `LAYER_TYPE_SOFTWARE`, its own or a parent's.
+- A `Snapshot` was shifted when the keyboard panned the host window.
+- Below API 26 a live `Snapshot` froze under a dialog shown before its activity's window, such as a
+  `DialogFragment` restored after rotation.
+- An underlay in an invisible parent redrew on every frame after its window had moved.
+- Force dark, which the system applies to apps without a dark theme of their own, recolored the
+  `Snapshot`.
+- The last pixels at the right and bottom edges of the host were missing from the `Snapshot`.
+- A View with a `cornerRadius` under `SystemBlur` lost the blur for a frame on every resize and drew
+  its first frame without it.
+- A `ComposeView` shown again in a new window, as in a reused `PopupWindow`, kept the underlay of
+  the old one and ignored `refresh()`.
+- A live `Snapshot` on API 31+ faded in again after every return from the background.
+- `View.blurredUnderlay` and `remove()` replaced the view's own padding with the old background's.
+- An `UnderlayState` shared by two overlays went to null when one of them closed.
+
 ## [0.8.1] - 2026-12-23
 
 ### Added

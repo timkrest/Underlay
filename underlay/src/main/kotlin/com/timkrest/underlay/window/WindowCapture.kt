@@ -45,8 +45,8 @@ internal class WindowCapture(private val window: Window, private val isAllowed: 
             if (access != HostAccess.Open) return CaptureResult.HostClosed
 
             val captured = window.captureDownscaled()
-            if (captured != null && access != HostAccess.Forbidden) return CaptureResult.Captured(captured.asImageBitmap())
             if (access != HostAccess.Open) return CaptureResult.HostClosed
+            if (captured != null) return CaptureResult.Captured(captured.asImageBitmap())
         }
 
         return CaptureResult.Failed

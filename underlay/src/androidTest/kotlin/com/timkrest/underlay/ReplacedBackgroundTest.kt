@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.ShapeDrawable
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -20,6 +21,7 @@ import androidx.test.filters.SdkSuppress
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
@@ -122,6 +124,21 @@ class ReplacedBackgroundTest {
     }
 
     @Test
+    fun aBackgroundSetBeforeTheFirstFrameKeepsTheUnderlayFromStarting() {
+        val reported = CopyOnWriteArrayList<UnderlaySource>()
+        onActivity { activity ->
+            val view = View(activity)
+            activity.setContentView(view)
+            view.blurredUnderlay(blurRadius = 16f, tint = Color.GREEN, fallback = Color.YELLOW) { reported += it }
+            view.background = paddedBackground()
+        }
+
+        SystemClock.sleep(A_FEW_FRAMES_MILLIS)
+
+        assertEquals(emptyList(), reported.toList())
+    }
+
+    @Test
     @SdkSuppress(minSdkVersion = 24)
     fun theOutlineSurvivesTheUnderlayAndItsRemoval() = onActivity { activity ->
         val view = View(activity).apply {
@@ -183,6 +200,7 @@ class ReplacedBackgroundTest {
     }
 
     private companion object {
+        const val A_FEW_FRAMES_MILLIS = 500L
         val BACKGROUND_PADDING = Padding(10, 20, 30, 40)
         const val WIDTH_PX = 120
         const val HEIGHT_PX = 80

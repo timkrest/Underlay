@@ -55,12 +55,17 @@ dependencies {
 |--------|------|---------------|
 | `SystemBlur` | API 31+, own window, cross-window blur on | The system blurs behind the window or under the `shape`, the tint on top |
 | `Snapshot` | A host window to capture or draw | The host window, captured or drawn live, downscaled ×4 and blurred, under the tint |
-| `Pending` | A capture is in flight | The tint only |
-| `Fallback` | No own window, no host window, or the capture failed | The `fallback` color |
+| `Pending` | A capture is in flight or waits for the host window to show | The tint only |
+| `Fallback` | No own window, no host window, the capture failed, or blur is not allowed | The `fallback` color |
 
 A failed recapture keeps the old snapshot while it still fits the host. Battery saver turns
-cross-window blur off, moving open overlays to `Snapshot`. Samsung Galaxy phones
-and some other devices lack it and always use `Snapshot`.
+cross-window blur off, moving open overlays to `Snapshot`. Samsung Galaxy phones and some other
+devices lack it and always use `Snapshot`. With "Reduce blur effects" on in the accessibility
+settings, or "Allow window-level blurs" off in the developer options, every overlay draws
+`Fallback`.
+
+The same `blurRadius` looks a little weaker under `SystemBlur`: the system has its own filter
+([how it works](docs/how-it-works.md)).
 
 ## State and refresh
 
@@ -84,11 +89,31 @@ Box(
 `Snapshot` is retaken when the host resizes, on `refresh()` and, in Compose, on a configuration
 change (with Views, call `refresh()`). `liveSnapshot = true` makes it follow the host. On API 31+
 the underlay draws the host's views itself on the GPU in the frame after each host frame, with no
-capture. While the host animates under it, the host redraws its whole window instead of a partial
-update. Below API 31, and over a host with a visible `SurfaceView`, `TextureView` or `WebView`, it
+capture. Below API 31, and over a host with a visible `SurfaceView`, `TextureView` or `WebView`, it
 retakes the snapshot on every host frame instead, a couple of frames behind, for a capture and a
 blur per frame. `refresh()` keeps the old snapshot on screen until the new one is ready, and
-`source` is null while no overlay uses the state.
+`source` is null while no overlay uses the state or no window shows it; with several overlays it
+follows the one opened last.
+
+## Following a gesture
+
+```kotlin
+val offset = remember { Animatable(0f) }
+
+Modifier.blurredUnderlay(
+    blurRadius = 24.dp,
+    tint = Color.Black.copy(alpha = 0.3f),
+    fallback = MaterialTheme.colorScheme.surface,
+    progress = { 1f - offset.value / sheetHeight },
+)
+```
+
+`progress`, from 0 to 1, scales the radius and the opacity of everything the underlay draws, so the
+blur follows a drag, predictive back or an enter animation. The lambda is read outside composition:
+a new value redraws the underlay and recomposes nothing. Values past either end are clamped, and
+`NaN` counts as 0. The snapshot turns opaque once the radius reaches 8 px, since a weaker blur would
+show that it is a quarter of the size. Below API 31 the CPU blurs each radius, so the blur may trail
+the finger by a frame or two.
 
 ## Shape and grain
 
@@ -133,14 +158,15 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 ```
 
 The underlay becomes the view's background, radius in pixels. `ViewUnderlay` exposes `source`,
-`refresh()`, setters and `remove()`, which restores the old background; another background takes
-the underlay off as well. `cornerRadius`, in pixels, and `noise` work as `shape` and `noise` above,
-with the view in place of the composable. A View `Dialog` needs `overlayWindow = dialog.window` for
-`SystemBlur` under a `cornerRadius`; a `PopupWindow` has no window to pass and always uses
-`Snapshot`. A window that doesn't hold the view is ignored. Call it on the main thread, on
-your own view, not a `decorView` or a `BottomSheetDialog` sheet. The underlay keeps the old background's outline and padding, so
-`clipToOutline` gives it rounded corners. `onSourceChange` never fires before `blurredUnderlay`
-returns, and `source` is null while the view is detached.
+`refresh()`, setters and `remove()`, which restores the old background; another background takes the
+underlay off as well. `cornerRadius`, in pixels, and `noise` work as `shape` and `noise` above, with
+the view in place of the composable, and `progress` as `progress`. A View `Dialog` needs
+`overlayWindow = dialog.window` for `SystemBlur` under a `cornerRadius`; a `PopupWindow` has no
+window to pass and always uses `Snapshot`. A window that doesn't hold the view is ignored. Call it
+on the main thread, on your own view, not a `decorView` or a `BottomSheetDialog` sheet. The underlay
+keeps the old background's outline and padding, so `clipToOutline` gives it rounded corners.
+`onSourceChange` never fires before `blurredUnderlay` returns, and `source` is null while the view
+is detached.
 
 ## Limits
 
@@ -151,8 +177,10 @@ returns, and `source` is null while the view is detached.
 - The snapshot is always of the activity window, even under a dialog opened over another dialog.
 - A translucent activity has no host window: without `SystemBlur` it draws `fallback`. An overlay
   inside the activity window always does; use an in-window blur library there.
+- A `SurfaceView` in the host leaves a hole in the snapshot: its pixels are on a surface of their
+  own.
 - A `FLAG_SECURE` host is captured only into a secure overlay window; otherwise `Snapshot` gives way
-  to `Fallback`. Compose `Dialog` and `Popup` inherit the flag by default.
+  to `Fallback` until the flag is cleared. Compose `Dialog` and `Popup` inherit the flag by default.
 
 ## Compatibility
 
