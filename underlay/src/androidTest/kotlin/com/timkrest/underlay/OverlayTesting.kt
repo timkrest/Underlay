@@ -123,7 +123,7 @@ class SystemBlurRule : ExternalResource() {
     fun switchOff() {
         if (!isCrossWindowBlurEnabled()) return
 
-        batterySaver.set("enable_night_mode=false")
+        keepTheThemeWhileSavingBattery()
         isSavingBattery = true
         shell("cmd battery unplug")
         untilCrossWindowBlurIs(isEnabled = false) { shell("cmd power set-mode 1") }
@@ -137,6 +137,11 @@ class SystemBlurRule : ExternalResource() {
 
     fun allowEffects() = reducedEffects.set("0")
 
+    private fun keepTheThemeWhileSavingBattery() {
+        batterySaver.set("enable_night_mode=false")
+        untilTheSystem("battery saver never gave up the dark theme") { "enable_night_mode=true" !in shell("dumpsys power") }
+    }
+
     private fun stopSavingBattery() {
         isSavingBattery = false
         untilCrossWindowBlurIs(isEnabled = true) { shell("cmd power set-mode 0") }
@@ -144,11 +149,15 @@ class SystemBlurRule : ExternalResource() {
         batterySaver.restore()
     }
 
-    private fun untilCrossWindowBlurIs(isEnabled: Boolean, askTheSystem: () -> Unit = {}) {
+    private fun untilCrossWindowBlurIs(isEnabled: Boolean, askTheSystem: () -> Unit = {}) =
+        untilTheSystem("cross-window blur never became enabled=$isEnabled") {
+            (isCrossWindowBlurEnabled() == isEnabled).also { isDone -> if (!isDone) askTheSystem() }
+        }
+
+    private fun untilTheSystem(failure: String, isDone: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
-        while (isCrossWindowBlurEnabled() != isEnabled) {
-            check(SystemClock.uptimeMillis() < deadline) { "cross-window blur never became enabled=$isEnabled" }
-            askTheSystem()
+        while (!isDone()) {
+            check(SystemClock.uptimeMillis() < deadline) { failure }
             SystemClock.sleep(POLL_MILLIS)
         }
     }
