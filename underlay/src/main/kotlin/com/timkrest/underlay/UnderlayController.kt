@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.toOffset
 import androidx.core.content.getSystemService
 import androidx.core.graphics.withClip
 import com.timkrest.underlay.backdrop.BlurArea
@@ -43,7 +44,8 @@ internal class UnderlayController(
     ownWindow: Window?,
     scope: CoroutineScope,
     private val offsetInView: () -> Offset = { Offset.Zero },
-    private val clip: () -> UnderlayClip?,
+    private val shapeClip: () -> UnderlayClip?,
+    private val cutout: () -> UnderlayCutout?,
     private val onSourceChange: (UnderlaySource) -> Unit,
     private val onRedraw: () -> Unit,
 ) {
@@ -53,6 +55,7 @@ internal class UnderlayController(
     private val windowManager = view.context.getSystemService<WindowManager>()
     private val windows = UnderlayWindows.resolve(view, windowManager, ownWindow)
     private val liveRedraw = NextFrame(onRedraw)
+    private val cutoutCheckAfterLayoutInDraw = NextFrame(::redrawIfCutoutMoved)
     private val backdrop = UnderlayBackdrop(
         systemBlur = crossWindowBlurOrNull(windows.overlay, windowManager),
         snapshot = windows.host?.let { host ->
@@ -71,6 +74,7 @@ internal class UnderlayController(
         true
     }
     private var redrawnOrigin: IntOffset? = null
+    private var redrawnCutout: CutoutPlacement? = null
     private var radius = BlurRadius.None
     private var progress = UnderlayProgress.Complete
 
@@ -91,6 +95,7 @@ internal class UnderlayController(
         tree.removeOnPreDrawListener(beforeDraw)
         backdrop.release()
         liveRedraw.cancel()
+        cutoutCheckAfterLayoutInDraw.cancel()
         fader.stop()
         source = null
     }
@@ -108,6 +113,8 @@ internal class UnderlayController(
             image.draw(this, area, origin, colorFilter, imageAlpha)
         }
     }
+
+    fun cutoutToDraw(): CutoutPlacement? = placedCutout().also { redrawnCutout = it }
 
     fun setRadius(radius: BlurRadius) {
         this.radius = radius
@@ -128,13 +135,17 @@ internal class UnderlayController(
 
     private fun mayBlurHost(): Boolean = windows.mayShowHost() && !view.context.isBlurReduced()
 
-    private fun recheckHost(): Unit = backdrop.recheckHost()
+    private fun recheckHost() {
+        backdrop.recheckHost()
+        if (cutout() != null) cutoutCheckAfterLayoutInDraw.request()
+    }
 
     private fun onBeforeDraw() {
         backdrop.setArea(blurArea())
         backdrop.reassertSystemBlur()
         recheckHost()
         if (source == UnderlaySource.Snapshot) redrawIfMoved()
+        redrawIfCutoutMoved()
     }
 
     private fun redrawIfMoved() {
@@ -145,8 +156,20 @@ internal class UnderlayController(
         onRedraw()
     }
 
+    private fun redrawIfCutoutMoved() {
+        val cutout = placedCutout()
+        if (cutout == redrawnCutout) return
+
+        redrawnCutout = cutout
+        onRedraw()
+    }
+
+    private fun placedCutout(): CutoutPlacement? = cutout()?.placementOnScreen()?.relativeTo(originOnScreen().toOffset())
+
     private fun blurArea(): BlurArea {
-        val clip = clip() ?: return BlurArea.BehindWindow
+        if (cutout() != null) return BlurArea.SnapshotOnly
+
+        val clip = shapeClip() ?: return BlurArea.BehindWindow
         val root = view.rootView
         val topLeft = view.topLeftInWindow() + offsetInView().round()
 
@@ -156,8 +179,10 @@ internal class UnderlayController(
     private fun originInHost(): IntOffset? {
         val host = windows.host ?: return null
 
-        return view.topLeftOnScreen() - host.decorView.windowTopLeftOnScreen() + offsetInView().round()
+        return originOnScreen() - host.decorView.windowTopLeftOnScreen()
     }
+
+    private fun originOnScreen(): IntOffset = view.topLeftOnScreen() + offsetInView().round()
 
     private fun onBackdropChange() {
         val wasShowingSnapshot = source == UnderlaySource.Snapshot

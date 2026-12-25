@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.view.View
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -22,9 +21,7 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import com.timkrest.underlay.backdrop.BlurRadius
 import kotlin.math.roundToInt
 
@@ -49,8 +46,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
     private var configuration: Configuration? = null
     private var refreshes = 0
     private var progress = UnderlayProgress.Complete
-    private var clip: UnderlayClip? = null
-    private var clipKey: ClipKey? = null
+    private val clips = UnderlayClipCache()
 
     override val shouldAutoInvalidate: Boolean get() = false
 
@@ -93,7 +89,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
     override fun ContentDrawScope.draw() {
         bounds.set(0, 0, size.width.roundToInt(), size.height.roundToInt())
-        val clip = clipFor(IntSize(bounds.width(), bounds.height()))
+        val clip = clipFor(IntSize(bounds.width(), bounds.height()), controller?.cutoutToDraw())
         painter.draw(
             drawContext.canvas.nativeCanvas,
             bounds,
@@ -112,7 +108,8 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             ownWindow = null,
             scope = coroutineScope,
             offsetInView = { requireLayoutCoordinates().positionInRoot() },
-            clip = { clipFor(requireLayoutCoordinates().size) },
+            shapeClip = { clipFor(requireLayoutCoordinates().size, cutout = null) },
+            cutout = { element.cutout },
             onSourceChange = ::onSourceReported,
             onRedraw = ::redraw,
         )
@@ -126,16 +123,8 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         element.state?.withdraw(this)
     }
 
-    private fun clipFor(size: IntSize): UnderlayClip? {
-        val shape = element.shape ?: return null
-        val key = ClipKey(shape, size, requireDensity(), requireLayoutDirection())
-        if (key == clipKey) return clip
-
-        clipKey = key
-        return UnderlayClip.of(shape, size, key.layoutDirection, key.density).also { clip = it }
-    }
-
-    private data class ClipKey(val shape: Shape, val size: IntSize, val density: Density, val layoutDirection: LayoutDirection)
+    private fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip? =
+        clips.clipFor(element.shape, size, requireDensity(), requireLayoutDirection(), cutout)
 
     private fun followObservedState() {
         val previousConfiguration = configuration

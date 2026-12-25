@@ -165,12 +165,13 @@ internal class UnderlayBackdrop(
     }
 
     private fun recheckLiveHost() {
-        if (!stage.isOnHost) return
+        val keepsHiddenHost = stage.drawsHostLive && liveHost?.isHidden == true
+        if (!stage.isOnHost || keepsHiddenHost) return
 
         val canDraw = canDrawHostLive()
         when {
             canDraw && stage != Stage.Live -> drawHostLive()
-            !canDraw && stage == Stage.Live && liveHost?.isHidden == false -> handOverToCapture()
+            !canDraw && stage == Stage.Live -> handOverToCapture()
             stage == Stage.LiveUntilCaptured && liveHost?.isDrawable == false -> {
                 drawHostCaptured()
                 snapshot?.recheckHost()

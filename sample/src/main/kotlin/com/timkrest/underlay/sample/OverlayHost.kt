@@ -3,12 +3,16 @@
 package com.timkrest.underlay.sample
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,9 +22,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -36,10 +42,13 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.timkrest.underlay.UnderlayCutout
 import com.timkrest.underlay.UnderlaySource
+import com.timkrest.underlay.rememberUnderlayCutout
 import com.timkrest.underlay.rememberUnderlayState
 import kotlinx.coroutines.launch
 
+private const val ENTRANCE_MILLIS = 400
 private val SAME_WINDOW_SCRIM = Color.Black.copy(alpha = 0.35f)
 
 @Composable
@@ -49,6 +58,7 @@ internal fun OverlayHost(
     blurRadius: Dp,
     liveSnapshot: Boolean,
     grain: Boolean,
+    spotlight: UnderlayCutout,
     onSourceChange: (UnderlaySource?) -> Unit,
     onShuffle: () -> Unit,
     onBlurRadiusChange: (Dp) -> Unit,
@@ -56,16 +66,21 @@ internal fun OverlayHost(
 ) = key(kind) {
     val underlayState = rememberUnderlayState()
     val currentOnSourceChange by rememberUpdatedState(onSourceChange)
+    val entrance = remember { Animatable(0f) }
 
     @Composable
-    fun underlay(shape: Shape? = null) = Modifier.sampleUnderlay(
+    fun underlay(shape: Shape? = null, progress: (() -> Float)? = null, cutout: UnderlayCutout? = null) = Modifier.sampleUnderlay(
         blurRadius = blurRadius,
         liveSnapshot = liveSnapshot,
         grain = grain,
         state = underlayState,
         shape = shape,
+        progress = progress,
+        cutout = cutout,
         onSourceChange = { currentOnSourceChange(it) },
     )
+
+    LaunchedEffect(Unit) { entrance.animateTo(1f, tween(ENTRANCE_MILLIS)) }
 
     DisposableEffect(Unit) {
         onDispose { currentOnSourceChange(null) }
@@ -87,7 +102,7 @@ internal fun OverlayHost(
     )
 
     when (kind) {
-        HostedKind.DialogWindow -> FullWindowDialog(onDismiss = onDismiss, modifier = underlay()) {
+        HostedKind.DialogWindow -> FullWindowDialog(onDismiss = onDismiss, modifier = underlay(progress = entrance::value)) {
             Card(modifier = Modifier.width(cardWidth()).background(CARD_FILL))
         }
 
@@ -118,6 +133,16 @@ internal fun OverlayHost(
             onDismiss = onDismiss,
         )
 
+        HostedKind.Spotlight -> FullWindowDialog(
+            onDismiss = onDismiss,
+            modifier = underlay(cutout = spotlight),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            Box(modifier = Modifier.safeDrawingPadding().padding(CARD_MARGIN)) {
+                Card(modifier = Modifier.width(cardWidth()).background(CARD_FILL))
+            }
+        }
+
         HostedKind.SameWindow -> ModalScrim(onDismiss = onDismiss) {
             Card(modifier = Modifier.width(cardWidth()).then(underlay(shape = CARD_SHAPE)))
         }
@@ -125,7 +150,12 @@ internal fun OverlayHost(
 }
 
 @Composable
-private fun FullWindowDialog(onDismiss: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+private fun FullWindowDialog(
+    onDismiss: () -> Unit,
+    modifier: Modifier,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable () -> Unit,
+) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -136,7 +166,7 @@ private fun FullWindowDialog(onDismiss: () -> Unit, modifier: Modifier, content:
                 .fillMaxSize()
                 .then(modifier)
                 .clickable(interactionSource = null, indication = null, onClick = onDismiss),
-            contentAlignment = Alignment.Center,
+            contentAlignment = contentAlignment,
         ) {
             Box(modifier = Modifier.clickable(interactionSource = null, indication = null, onClick = {})) {
                 content()
@@ -212,6 +242,7 @@ private fun OverlayHostPreview() {
             blurRadius = DEFAULT_BLUR_RADIUS,
             liveSnapshot = false,
             grain = false,
+            spotlight = rememberUnderlayCutout(),
             onSourceChange = { },
             onShuffle = { },
             onBlurRadiusChange = { },

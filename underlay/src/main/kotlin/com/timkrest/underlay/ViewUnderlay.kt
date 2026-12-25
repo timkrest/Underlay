@@ -98,11 +98,9 @@ public class ViewUnderlay internal constructor(
 
     @get:Px
     public var cornerRadius: Float?
-        get() = drawable.cornerRadius
+        get() = drawable.shape?.cornerRadiusPx
         set(@Px value) {
-            val isRadius = value == null || (value.isFinite() && value >= 0f)
-            require(isRadius) { "cornerRadius must be null or finite and not negative, got $value" }
-            drawable.cornerRadius = value
+            drawable.shape = value?.let(::roundedRectangle)
         }
 
     public var noise: Float
@@ -135,6 +133,12 @@ public class ViewUnderlay internal constructor(
         if (view.isAttachedToWindow) view.doOnPreDraw { bind() }
     }
 
+    @JvmOverloads
+    public fun setCutout(target: View?, @Px cornerRadius: Float = 0f) {
+        val shape = roundedRectangle(cornerRadius)
+        drawable.cutout = target?.let { UnderlayCutout(shape).apply { add(ViewCutoutTarget(it)) } }
+    }
+
     public fun refresh() {
         binding?.controller?.recapture()
     }
@@ -158,7 +162,8 @@ public class ViewUnderlay internal constructor(
             view = view,
             ownWindow = overlayWindow,
             scope = scope,
-            clip = { drawable.clipFor(IntSize(view.width, view.height)) },
+            shapeClip = { drawable.clipFor(IntSize(view.width, view.height), cutout = null) },
+            cutout = { drawable.cutout },
             onSourceChange = { source -> onSourceChange?.onSourceChange(source) },
             onRedraw = drawable::invalidateSelf,
         )
@@ -182,6 +187,12 @@ public class ViewUnderlay internal constructor(
         binding.controller.release()
         binding.scope.cancel()
     }
+}
+
+private fun roundedRectangle(cornerRadius: Float): RoundedRectangle {
+    require(cornerRadius.isFinite() && cornerRadius >= 0f) { "cornerRadius must be finite and not negative, got $cornerRadius" }
+
+    return RoundedRectangle(cornerRadius)
 }
 
 private fun View.replaceBackgroundKeepingPadding(replacement: Drawable?) {

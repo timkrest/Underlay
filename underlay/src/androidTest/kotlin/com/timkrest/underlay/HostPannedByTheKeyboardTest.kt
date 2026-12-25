@@ -23,6 +23,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class HostPannedByTheKeyboardTest {
@@ -33,8 +34,13 @@ class HostPannedByTheKeyboardTest {
     @get:Rule
     val systemBlur = SystemBlurRule()
 
+    @get:Rule
+    val softKeyboard = SoftKeyboardRule()
+
     private lateinit var field: EditText
+    private lateinit var host: FrameLayout
     private lateinit var underlay: View
+    private lateinit var viewUnderlay: ViewUnderlay
     private var dismiss: () -> Unit = {}
 
     @Before
@@ -58,6 +64,30 @@ class HostPannedByTheKeyboardTest {
     @Test
     fun aLiveSnapshotLinesUpWithThePannedHost() = assertTheBackdropLinesUpWithTheHost(liveSnapshot = true)
 
+    @Test
+    fun aCutoutLinesUpWithThePannedHost() {
+        showTheOverlay(liveSnapshot = false, behindTheUnderlay = Color.Transparent)
+        cutOutTheHostBehindTheOverlayCenter()
+
+        compose.awaitOrFail({ "the cutout shows ${backdropAndHostBesideIt()}, panned by ${pan()}" }) {
+            val (cutout, hostBesideIt) = backdropAndHostBesideIt()
+            val (aboveTheCutout, hostBesideThat) = backdropAndHostBesideIt(dy = -CUTOUT_PX.toFloat())
+            cutout.matches(hostBesideIt) && aboveTheCutout.matches(hostBesideThat.tinted(TINT))
+        }
+    }
+
+    private fun cutOutTheHostBehindTheOverlayCenter() = compose.runOnUiThread {
+        val overlayCenter = underlay.centerOnScreen()
+        val (hostLeft, hostTop) = IntArray(2).also(host::getLocationOnScreen)
+        val target = View(compose.activity)
+        val position = FrameLayout.LayoutParams(CUTOUT_PX, CUTOUT_PX).apply {
+            leftMargin = overlayCenter.x.roundToInt() - hostLeft - CUTOUT_PX / 2
+            topMargin = overlayCenter.y.roundToInt() - hostTop - CUTOUT_PX / 2
+        }
+        host.addView(target, position)
+        viewUnderlay.setCutout(target)
+    }
+
     private fun assertTheBackdropLinesUpWithTheHost(liveSnapshot: Boolean) {
         showTheOverlay(liveSnapshot)
 
@@ -67,10 +97,10 @@ class HostPannedByTheKeyboardTest {
         }
     }
 
-    private fun backdropAndHostBesideIt(): Pair<Color, Color> {
+    private fun backdropAndHostBesideIt(dy: Float = 0f): Pair<Color, Color> {
         val center = compose.runOnUiThread {
             val (left, top) = IntArray(2).also(underlay::getLocationOnScreen)
-            Offset(left + underlay.width / 2f, top + underlay.height / 2f)
+            Offset(left + underlay.width / 2f, top + underlay.height / 2f + dy)
         }
         val screen = screenshot()
 
@@ -81,7 +111,7 @@ class HostPannedByTheKeyboardTest {
         val activity = compose.activity
         activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
         field = EditText(activity)
-        val host = FrameLayout(activity).apply {
+        host = FrameLayout(activity).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.Black.toArgb(), Color.Red.toArgb()),
@@ -111,13 +141,13 @@ class HostPannedByTheKeyboardTest {
         -top
     }
 
-    private fun showTheOverlay(liveSnapshot: Boolean) = compose.runOnUiThread {
+    private fun showTheOverlay(liveSnapshot: Boolean, behindTheUnderlay: Color = BEHIND_THE_BACKDROP) = compose.runOnUiThread {
         val activity = compose.activity
         underlay = View(activity).apply {
-            blurredUnderlay(BLUR_PX, TINT.toArgb(), Color.Yellow.toArgb(), liveSnapshot)
+            viewUnderlay = blurredUnderlay(BLUR_PX, TINT.toArgb(), Color.Yellow.toArgb(), liveSnapshot)
         }
         val content = FrameLayout(activity).apply {
-            setBackgroundColor(BEHIND_THE_BACKDROP.toArgb())
+            setBackgroundColor(behindTheUnderlay.toArgb())
             addView(underlay)
         }
         val popup = PopupWindow(content, OVERLAY_PX, OVERLAY_PX)
@@ -133,6 +163,7 @@ class HostPannedByTheKeyboardTest {
         const val MIN_PAN_PX = 200
         const val PAN_POLL_MILLIS = 300L
         const val OVERLAY_PX = 120
+        const val CUTOUT_PX = 40
         const val OVERLAY_TOP_PX = 300
         const val BESIDE_THE_OVERLAY_PX = 40f
     }

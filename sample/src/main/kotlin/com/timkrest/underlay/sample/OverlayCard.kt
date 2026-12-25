@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.timkrest.underlay.UnderlayCutout
 import com.timkrest.underlay.UnderlaySource
 import com.timkrest.underlay.UnderlayState
 import com.timkrest.underlay.blurredUnderlay
@@ -53,6 +54,8 @@ internal fun Modifier.sampleUnderlay(
     grain: Boolean = false,
     state: UnderlayState? = null,
     shape: Shape? = null,
+    progress: (() -> Float)? = null,
+    cutout: UnderlayCutout? = null,
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
 ): Modifier = blurredUnderlay(
     blurRadius = blurRadius,
@@ -62,6 +65,8 @@ internal fun Modifier.sampleUnderlay(
     state = state,
     shape = shape,
     noise = grainNoise(grain),
+    progress = progress,
+    cutout = cutout,
     onSourceChange = onSourceChange,
 )
 

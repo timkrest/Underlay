@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,7 +39,7 @@ import kotlin.math.roundToInt
 internal val DOCK_MARGIN = 12.dp
 internal val RAIL_WIDTH = 300.dp
 
-private val DOCK_SHAPE = RoundedCornerShape(28.dp)
+internal val DOCK_SHAPE = RoundedCornerShape(28.dp)
 private val TILE_SHAPE = RoundedCornerShape(14.dp)
 private val DOCK_PADDING = 14.dp
 
@@ -127,6 +128,7 @@ private fun LauncherGrid(onOpen: (OverlayKind) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
                 ) {
                     row.forEach { kind -> LauncherTile(kind = kind, onOpen = onOpen, modifier = Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

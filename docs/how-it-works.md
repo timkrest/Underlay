@@ -78,6 +78,11 @@ captured as above. A single software draw of a live overlay, such as `View.drawT
 the tint. The host tree is checked for such views on every host frame, so one scrolled into a list
 counts too.
 
+A cutout is subtracted from the path the underlay is clipped to. Its bounds are read from the
+element on demand: before each frame of the overlay, and in the frame after each frame of the host,
+because Compose may lay out while it draws. The overlay redraws only when they have changed, so the
+cutout can trail a moving element by a frame.
+
 `blurRadius` is the radius `Modifier.blur`, `blurBehindRadius` and `RenderEffect.createBlurEffect`
 take, in window pixels. The snapshot turns it into the platform's Gaussian sigma,
 `0.57735 * radius + 0.5`, scaled to the quarter-size copy, so `Snapshot` blurs as hard as

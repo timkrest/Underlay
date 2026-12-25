@@ -141,6 +141,27 @@ dialog themes are not translucent.
 `noise` draws a fixed grain over the backdrop and under the tint, on every source, from 0, none, to
 1, grain only. A value outside that range throws.
 
+## Keeping an element sharp
+
+```kotlin
+val spotlight = rememberUnderlayCutout(shape = CircleShape)
+
+AddButton(Modifier.underlayCutout(spotlight))
+
+Modifier.blurredUnderlay(
+    blurRadius = 16.dp,
+    tint = Color.Black.copy(alpha = 0.3f),
+    fallback = MaterialTheme.colorScheme.surface,
+    cutout = spotlight,
+)
+```
+
+The underlay draws nothing over an element of the host marked with `Modifier.underlayCutout`, for a
+spotlight or a coach mark, and the cutout follows the element as it moves or scrolls. The window's
+own dim, blur and background still show there. If several elements share a cutout, the last one
+placed is cut out. The system blur can't leave out a part of the window, so an underlay with a
+cutout uses `Snapshot` or `Fallback`.
+
 ## Views
 
 ```kotlin
@@ -160,7 +181,8 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 The underlay becomes the view's background, radius in pixels. `ViewUnderlay` exposes `source`,
 `refresh()`, setters and `remove()`, which restores the old background; another background takes the
 underlay off as well. `cornerRadius`, in pixels, and `noise` work as `shape` and `noise` above, with
-the view in place of the composable, and `progress` as `progress`. A View `Dialog` needs
+the view in place of the composable, and `progress` as `progress`; `setCutout(target, cornerRadius)`
+cuts out a view of the host, and `setCutout(null)` ends it. A View `Dialog` needs
 `overlayWindow = dialog.window` for `SystemBlur` under a `cornerRadius`; a `PopupWindow` has no
 window to pass and always uses `Snapshot`. A window that doesn't hold the view is ignored. Call it
 on the main thread, on your own view, not a `decorView` or a `BottomSheetDialog` sheet. The underlay

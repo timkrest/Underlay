@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.timkrest.underlay.rememberUnderlayCutout
+import com.timkrest.underlay.underlayCutout
 
 private const val HERO_RATIO = 1.8f
 private const val WIDE_HERO_RATIO = 3f
@@ -38,6 +40,7 @@ private const val WIDE_HERO_RATIO = 3f
 internal fun SampleScreen(modifier: Modifier = Modifier) {
     var state by rememberSaveable(stateSaver = SampleState.Saver) { mutableStateOf(SampleState()) }
     val tiles = rememberGradientTiles()
+    val spotlight = rememberUnderlayCutout(DOCK_SHAPE)
     val crossWindowBlur = rememberCrossWindowBlurEnabled()
     val translucentLauncher = rememberLauncherForActivityResult(TranslucentOverlayActivity.Contract) { radius ->
         state = state.copy(openKind = null, blurRadius = radius ?: state.blurRadius)
@@ -72,6 +75,7 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
                     state = state.copy(openKind = kind)
                     if (kind == OverlayKind.TranslucentActivity) translucentLauncher.launch(state.blurRadius)
                 },
+                modifier = Modifier.underlayCutout(spotlight),
             )
         },
     )
@@ -84,6 +88,7 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
             blurRadius = state.blurRadius,
             liveSnapshot = state.liveSnapshot,
             grain = state.grain,
+            spotlight = spotlight,
             onSourceChange = { source -> state = state.copy(overlaySource = source) },
             onShuffle = { state = state.copy(backdropShift = state.backdropShift + 1) },
             onBlurRadiusChange = onBlurRadiusChange,

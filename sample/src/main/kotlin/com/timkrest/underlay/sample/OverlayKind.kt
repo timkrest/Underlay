@@ -27,6 +27,7 @@ internal sealed interface OverlayKind {
             HostedKind.PopupWindow,
             HostedKind.BottomSheet,
             HostedKind.ViewDialog,
+            HostedKind.Spotlight,
             TranslucentActivity,
             HostedKind.SameWindow,
         )
@@ -46,7 +47,7 @@ internal enum class HostedKind(
         hint = "own window",
         windows = "Own window · host window",
         explanation = "Compose Dialog sized to the screen, the underlay fills it: the system blur and the snapshot " +
-            "frost the same picture.",
+            "frost the same picture. Its progress is animated, so the blur grows as the dialog opens.",
         hasHostWindow = true,
     ),
 
@@ -76,6 +77,15 @@ internal enum class HostedKind(
         explanation = "android.app.Dialog built from Views, the underlay on the card through View.blurredUnderlay " +
             "with a corner radius. The card is smaller than the dialog's window, and the system blur covers a " +
             "whole window, so it shows the snapshot.",
+        hasHostWindow = true,
+    ),
+
+    Spotlight(
+        label = "Spotlight",
+        hint = "sharp cutout",
+        windows = "Own window · host window",
+        explanation = "The dock is cut out of the underlay and stays sharp. The system blur can't leave it out, " +
+            "so this shows the snapshot.",
         hasHostWindow = true,
     ),
 

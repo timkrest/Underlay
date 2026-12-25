@@ -504,6 +504,19 @@ class UnderlayBackdropTest {
     }
 
     @Test
+    fun `a live host hidden during a hand over is drawn until the capture lands`() = withLiveHost {
+        start(isLive = true)
+        setLive(false)
+
+        liveHost.isHidden = true
+        liveHost.isDrawable = false
+        recheckHost()
+
+        assertSame(liveHost, image)
+        assertEquals(listOf(UnderlaySource.Snapshot), reportedSources.distinct())
+    }
+
+    @Test
     fun `a live host no longer secure is drawn again`() = withLiveHost {
         start(isLive = true)
         turnSecure()

@@ -11,6 +11,9 @@ version.
 
 - `progress` on `Modifier.blurredUnderlay` and `ViewUnderlay`: scales the blur and everything the
   underlay draws from 0 to 1, for a blur that follows a drag, predictive back or an animation.
+- `cutout` on `Modifier.blurredUnderlay` with `Modifier.underlayCutout`, and
+  `ViewUnderlay.setCutout`: one element of the host stays sharp and untinted, for a spotlight or a
+  coach mark. The cutout follows the element as it moves or scrolls.
 - The accessibility setting "Reduce blur effects" is respected: overlays draw `fallback` while it is
   on.
 
@@ -51,6 +54,8 @@ version.
   the old one and ignored `refresh()`.
 - A live `Snapshot` on API 31+ faded in again after every return from the background.
 - `View.blurredUnderlay` and `remove()` replaced the view's own padding with the old background's.
+- A `shape` that reads Compose state, such as an animated corner, kept its first outline, and one
+  with an even-odd fill was drawn without its holes.
 - An `UnderlayState` shared by two overlays went to null when one of them closed.
 
 ## [0.8.1] - 2026-12-23

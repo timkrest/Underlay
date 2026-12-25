@@ -8,7 +8,9 @@ import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.timkrest.underlay.blur.OPAQUE
 
 internal class UnderlayDrawable(
@@ -31,23 +33,25 @@ internal class UnderlayDrawable(
             invalidateSelf()
         }
 
-    var cornerRadius: Float? = null
+    var shape: RoundedRectangle? = null
         set(value) {
             field = value
-            clip = null
             invalidateSelf()
         }
 
-    private var clip: UnderlayClip? = null
+    var cutout: UnderlayCutout? = null
+        set(value) {
+            field = value
+            invalidateSelf()
+        }
 
-    fun clipFor(size: IntSize): UnderlayClip? {
-        val cornerRadius = cornerRadius ?: return null
+    private val clips = UnderlayClipCache()
 
-        return clip?.takeIf { it.size == size } ?: UnderlayClip.roundRect(size, cornerRadius).also { clip = it }
-    }
+    fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip? =
+        clips.clipFor(shape, size, PIXELS, LayoutDirection.Ltr, cutout)
 
     override fun draw(canvas: Canvas) {
-        val clip = clipFor(IntSize(bounds.width(), bounds.height()))
+        val clip = clipFor(IntSize(bounds.width(), bounds.height()), controller?.cutoutToDraw())
         painter.draw(canvas, bounds, controller, look, clip?.path, drawableAlpha)
     }
 
@@ -91,4 +95,8 @@ internal class UnderlayDrawable(
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    private companion object {
+        val PIXELS = Density(1f)
+    }
 }

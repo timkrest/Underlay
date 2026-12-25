@@ -1,6 +1,19 @@
+public final class com/timkrest/underlay/UnderlayCutout {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Landroidx/compose/ui/graphics/Shape;)V
+	public synthetic fun <init> (Landroidx/compose/ui/graphics/Shape;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getShape ()Landroidx/compose/ui/graphics/Shape;
+}
+
+public final class com/timkrest/underlay/UnderlayCutoutKt {
+	public static final fun rememberUnderlayCutout (Landroidx/compose/ui/graphics/Shape;Landroidx/compose/runtime/Composer;II)Lcom/timkrest/underlay/UnderlayCutout;
+	public static final fun underlayCutout (Landroidx/compose/ui/Modifier;Lcom/timkrest/underlay/UnderlayCutout;)Landroidx/compose/ui/Modifier;
+}
+
 public final class com/timkrest/underlay/UnderlayKt {
-	public static final fun blurredUnderlay-PZaWofM (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
-	public static synthetic fun blurredUnderlay-PZaWofM$default (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+	public static final fun blurredUnderlay-9spGiwc (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function0;Lcom/timkrest/underlay/UnderlayCutout;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun blurredUnderlay-9spGiwc$default (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function0;Lcom/timkrest/underlay/UnderlayCutout;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/timkrest/underlay/UnderlaySource : java/lang/Enum {
@@ -39,6 +52,9 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun remove ()V
 	public final fun setBlurRadius (F)V
 	public final fun setCornerRadius (Ljava/lang/Float;)V
+	public final fun setCutout (Landroid/view/View;)V
+	public final fun setCutout (Landroid/view/View;F)V
+	public static synthetic fun setCutout$default (Lcom/timkrest/underlay/ViewUnderlay;Landroid/view/View;FILjava/lang/Object;)V
 	public final fun setFallback (I)V
 	public final fun setLiveSnapshot (Z)V
 	public final fun setNoise (F)V

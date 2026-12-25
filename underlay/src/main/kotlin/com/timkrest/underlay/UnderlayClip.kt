@@ -3,12 +3,14 @@
 package com.timkrest.underlay
 
 import android.graphics.Path
-import android.graphics.RectF
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSimple
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asAndroidPath
@@ -18,24 +20,65 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.Path as ComposePath
 
-internal class UnderlayClip(val path: Path, val size: IntSize, val uniformCornerRadiusPx: Float?) {
+internal class UnderlayClip(val path: Path, val size: IntSize, val uniformCornerRadiusPx: Float?)
 
-    companion object {
+internal class UnderlayClipCache {
 
-        fun of(shape: Shape, size: IntSize, layoutDirection: LayoutDirection, density: Density): UnderlayClip {
-            val outline = shape.createOutline(size.toSize(), layoutDirection, density)
-            val path = ComposePath().apply { addOutline(outline) }.asAndroidPath()
+    private data class Inputs(
+        val shape: Shape,
+        val size: IntSize,
+        val density: Density,
+        val layoutDirection: LayoutDirection,
+        val cutout: CutoutPlacement?,
+    )
 
-            return UnderlayClip(path, size, outline.uniformCornerRadiusOver(size.toSize()))
-        }
+    private var inputs: Inputs? = null
+    private var clip: UnderlayClip? = null
+    private var hasReadState = false
 
-        fun roundRect(size: IntSize, cornerRadiusPx: Float): UnderlayClip {
-            val rect = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
-            val path = Path().apply { addRoundRect(rect, cornerRadiusPx, cornerRadiusPx, Path.Direction.CW) }
+    fun clipFor(
+        shape: Shape?,
+        size: IntSize,
+        density: Density,
+        layoutDirection: LayoutDirection,
+        cutout: CutoutPlacement?,
+    ): UnderlayClip? {
+        if (shape == null && cutout == null) return null
 
-            return UnderlayClip(path, size, cornerRadiusPx)
-        }
+        val inputs = Inputs(shape ?: RectangleShape, size, density, layoutDirection, cutout)
+        if (inputs == this.inputs && !hasReadState) return clip
+
+        this.inputs = inputs
+        hasReadState = false
+        return Snapshot.observe(readObserver = { hasReadState = true }) { inputs.toClip() }.also { clip = it }
     }
+
+    private fun Inputs.toClip(): UnderlayClip {
+        val outline = shape.createOutline(size.toSize(), layoutDirection, density)
+        val path = outline.toPath()
+        if (cutout != null) path.op(cutout.toPath(), Path.Op.DIFFERENCE)
+
+        return UnderlayClip(path, size, outline.uniformCornerRadiusOver(size.toSize()))
+    }
+}
+
+internal data class RoundedRectangle(val cornerRadiusPx: Float) : Shape {
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(RoundRect(size.toRect(), CornerRadius(cornerRadiusPx)))
+}
+
+private fun CutoutPlacement.toPath(): Path {
+    val path = shape.createOutline(bounds.size, layoutDirection, density).toPath()
+    path.offset(bounds.left, bounds.top)
+    if (visible != bounds) path.op(Outline.Rectangle(visible).toPath(), Path.Op.INTERSECT)
+
+    return path
+}
+
+private fun Outline.toPath(): Path = when (this) {
+    is Outline.Generic -> Path(path.asAndroidPath())
+    is Outline.Rectangle, is Outline.Rounded -> ComposePath().also { it.addOutline(this) }.asAndroidPath()
 }
 
 internal fun Outline.uniformCornerRadiusOver(size: Size): Float? = when (this) {

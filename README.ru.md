@@ -141,6 +141,27 @@ Modifier.blurredUnderlay(
 `noise` рисует неподвижное зерно поверх фона и под тинтом при любом источнике, от 0, без зерна, до
 1, только зерно. Значение вне этого диапазона бросает исключение.
 
+## Резкий элемент
+
+```kotlin
+val spotlight = rememberUnderlayCutout(shape = CircleShape)
+
+AddButton(Modifier.underlayCutout(spotlight))
+
+Modifier.blurredUnderlay(
+    blurRadius = 16.dp,
+    tint = Color.Black.copy(alpha = 0.3f),
+    fallback = MaterialTheme.colorScheme.surface,
+    cutout = spotlight,
+)
+```
+
+Над элементом host-окна с `Modifier.underlayCutout` подложка ничего не рисует, например для
+подсказки или онбординга, и вырез следует за элементом, когда тот движется или прокручивается.
+Затемнение, размытие и фон самого окна там видны. Если один вырез стоит на нескольких элементах,
+вырезается размещённый последним. Системное размытие не умеет пропускать часть окна, поэтому
+подложка с вырезом работает через `Snapshot` или `Fallback`.
+
 ## View
 
 ```kotlin
@@ -160,12 +181,13 @@ class FrostedDialogFragment : DialogFragment(R.layout.frosted_dialog) {
 Подложка становится фоном View, радиус в пикселях. У `ViewUnderlay` есть `source`, `refresh()`,
 сеттеры и `remove()`, который возвращает старый фон; другой фон тоже снимает подложку.
 `cornerRadius` в пикселях и `noise` работают как `shape` и `noise` выше, только вместо композабла
-сама View, а `progress` - как `progress`. Чтобы View-`Dialog` получил `SystemBlur` под
-`cornerRadius`, передайте `overlayWindow = dialog.window`; у `PopupWindow` окна нет, там всегда
-`Snapshot`. Окно, в котором этой View нет, игнорируется. Вызывайте на главном потоке, на своей View,
-а не на `decorView` или шторке `BottomSheetDialog`. Подложка сохраняет outline и padding старого
-фона, так что `clipToOutline` скругляет её углы. `onSourceChange` не срабатывает раньше, чем
-`blurredUnderlay` вернёт управление, а `source` равен null, пока View не прикреплена к окну.
+сама View, а `progress` - как `progress`; `setCutout(target, cornerRadius)` вырезает view host-окна,
+`setCutout(null)` убирает вырез. Чтобы View-`Dialog` получил `SystemBlur` под `cornerRadius`,
+передайте `overlayWindow = dialog.window`; у `PopupWindow` окна нет, там всегда `Snapshot`. Окно, в
+котором этой View нет, игнорируется. Вызывайте на главном потоке, на своей View, а не на `decorView`
+или шторке `BottomSheetDialog`. Подложка сохраняет outline и padding старого фона, так что
+`clipToOutline` скругляет её углы. `onSourceChange` не срабатывает раньше, чем `blurredUnderlay`
+вернёт управление, а `source` равен null, пока View не прикреплена к окну.
 
 ## Ограничения
 
