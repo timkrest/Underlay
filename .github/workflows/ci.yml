@@ -106,7 +106,9 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           disable-animations: true
-          script: ./gradlew :underlay:connectedDebugAndroidTest
+          script: |
+            adb shell pm disable-user --user 0 com.android.dialer
+            ./gradlew :underlay:connectedDebugAndroidTest
 
       - name: Upload reports
         if: failure()

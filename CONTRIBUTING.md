@@ -24,6 +24,13 @@ CI runs them on API 23, 26, 28, 31, 34 and 36: `decorView.draw()` below 26, `Pix
 `FLAG_BLUR_BEHIND` from 31, plus the newest level. Tests check the source the device actually
 offers, so a device with cross-window blur turned off passes too.
 
+On an emulator, disable the dialer first, as CI does. Its voicemail keeps sending texts, and at 30 a
+minute Android puts a dialog about them over the tests:
+
+```
+adb shell pm disable-user --user 0 com.android.dialer
+```
+
 The sample app: `./gradlew :sample:installDebug`.
 
 ## Pull requests
