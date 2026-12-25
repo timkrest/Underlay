@@ -10,7 +10,7 @@ import android.os.Build
 import android.view.View
 import android.view.Window
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.unit.IntOffset
+import androidx.core.graphics.withMatrix
 import com.timkrest.underlay.blur.BlurredNode
 import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.LiveHost
@@ -46,7 +46,7 @@ private class RenderNodeLiveHost(
         isStale = true
     }
 
-    override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) {
+    override fun draw(canvas: Canvas, area: Rect, colorFilter: ColorFilter?, alpha: Int) {
         if (!canvas.isHardwareAccelerated) return
 
         val hostHasUndrawnChanges = decorView.isDirty
@@ -54,15 +54,16 @@ private class RenderNodeLiveHost(
         if (isRecordingDue && !decorView.isLayoutRequested) recordHostContent()
         if (hostHasUndrawnChanges) decorView.invalidate()
 
-        val originInDecorView = originInHost - decorView.topLeftInWindow()
-        if (!hostContent.hasDisplayList() || !placeRegionUnder(area, originInDecorView)) return
+        val toWindow = decorView.matrixToScreen().fromScreenTo(decorView)
+        val fromWindow = toWindow.inverseOrNull() ?: return
+        if (!hostContent.hasDisplayList() || !placeRegionUnder(fromWindow.mappedOut(area))) return
 
         if (isStale || !blurredHost.isRecordedOver(regionUnderOverlay)) {
             blurredHost.record(regionUnderOverlay) { drawRenderNode(hostContent) }
         }
         isStale = false
         blurredHost.setEffect(sigma, colorFilter)
-        blurredHost.draw(canvas, originInDecorView, alpha)
+        canvas.withMatrix(toWindow) { blurredHost.draw(this, alpha) }
     }
 
     override fun recordIfMissing() {
@@ -92,13 +93,13 @@ private class RenderNodeLiveHost(
         hostContent.endRecording()
     }
 
-    private fun placeRegionUnder(area: Rect, originInDecorView: IntOffset): Boolean {
+    private fun placeRegionUnder(areaInDecorView: Rect): Boolean {
         val reach = ceil(sigma * BLUR_REACH_IN_SIGMAS).toInt()
         regionUnderOverlay.set(
-            CaptureScale.snapshotFloor(originInDecorView.x + area.left) - reach,
-            CaptureScale.snapshotFloor(originInDecorView.y + area.top) - reach,
-            CaptureScale.snapshotCeil(originInDecorView.x + area.right) + reach,
-            CaptureScale.snapshotCeil(originInDecorView.y + area.bottom) + reach,
+            CaptureScale.snapshotFloor(areaInDecorView.left) - reach,
+            CaptureScale.snapshotFloor(areaInDecorView.top) - reach,
+            CaptureScale.snapshotCeil(areaInDecorView.right) + reach,
+            CaptureScale.snapshotCeil(areaInDecorView.bottom) + reach,
         )
         return regionUnderOverlay.intersect(0, 0, hostContent.width, hostContent.height)
     }

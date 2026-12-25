@@ -4,18 +4,17 @@ package com.timkrest.underlay
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.round
-import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.roundToIntRect
+import androidx.compose.ui.unit.toSize
 import androidx.core.content.getSystemService
 import androidx.core.graphics.withClip
 import com.timkrest.underlay.backdrop.BlurArea
@@ -29,11 +28,13 @@ import com.timkrest.underlay.window.NextFrame
 import com.timkrest.underlay.window.UnderlayWindows
 import com.timkrest.underlay.window.WindowCapture
 import com.timkrest.underlay.window.crossWindowBlurOrNull
+import com.timkrest.underlay.window.fromScreenTo
+import com.timkrest.underlay.window.inverseOrNull
 import com.timkrest.underlay.window.isBlurReduced
 import com.timkrest.underlay.window.liveHostOrNull
-import com.timkrest.underlay.window.topLeftInWindow
-import com.timkrest.underlay.window.topLeftOnScreen
-import com.timkrest.underlay.window.windowTopLeftOnScreen
+import com.timkrest.underlay.window.mapped
+import com.timkrest.underlay.window.mappedOut
+import com.timkrest.underlay.window.matrixToScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
@@ -43,7 +44,7 @@ internal class UnderlayController(
     private val view: View,
     ownWindow: Window?,
     scope: CoroutineScope,
-    private val offsetInView: () -> Offset = { Offset.Zero },
+    private val matrixToScreen: () -> Matrix = view::matrixToScreen,
     private val shapeClip: () -> UnderlayClip?,
     private val cutout: () -> UnderlayCutout?,
     private val onSourceChange: (UnderlaySource) -> Unit,
@@ -73,7 +74,7 @@ internal class UnderlayController(
         onBeforeDraw()
         true
     }
-    private var redrawnOrigin: IntOffset? = null
+    private var redrawnMatrix: Matrix? = null
     private var redrawnCutout: CutoutPlacement? = null
     private var radius = BlurRadius.None
     private var progress = UnderlayProgress.Complete
@@ -102,15 +103,17 @@ internal class UnderlayController(
 
     fun drawSnapshot(canvas: Canvas, area: Rect, clip: Path?, colorFilter: ColorFilter?, alpha: Int) {
         val image = image ?: return
-        val origin = originInHost() ?: return
+        val toHost = matrixToHost() ?: return
 
-        redrawnOrigin = origin
+        redrawnMatrix = toHost
+        val fromHost = toHost.inverseOrNull() ?: return
         val imageAlpha = (fader.alpha * progress.snapshotOpacity(radius) * alpha).roundToInt()
         if (imageAlpha == 0) return
 
         canvas.withClip(area) {
             if (clip != null) clipPath(clip)
-            image.draw(this, area, origin, colorFilter, imageAlpha)
+            concat(fromHost)
+            image.draw(this, toHost.mappedOut(area), colorFilter, imageAlpha)
         }
     }
 
@@ -149,10 +152,10 @@ internal class UnderlayController(
     }
 
     private fun redrawIfMoved() {
-        val origin = originInHost()
-        if (origin == redrawnOrigin) return
+        val matrix = matrixToHost()
+        if (matrix == redrawnMatrix) return
 
-        redrawnOrigin = origin
+        redrawnMatrix = matrix
         onRedraw()
     }
 
@@ -164,25 +167,22 @@ internal class UnderlayController(
         onRedraw()
     }
 
-    private fun placedCutout(): CutoutPlacement? = cutout()?.placementOnScreen()?.relativeTo(originOnScreen().toOffset())
+    private fun placedCutout(): CutoutPlacement? {
+        val onScreen = cutout()?.placementOnScreen() ?: return null
+        return matrixToScreen().inverseOrNull()?.let(onScreen::mappedBy)
+    }
 
     private fun blurArea(): BlurArea {
         if (cutout() != null) return BlurArea.SnapshotOnly
 
         val clip = shapeClip() ?: return BlurArea.BehindWindow
         val root = view.rootView
-        val topLeft = view.topLeftInWindow() + offsetInView().round()
+        val boundsInWindow = matrixToScreen().fromScreenTo(root).mapped(clip.size.toSize().toRect()).roundToIntRect()
 
-        return BlurArea.underShape(clip.uniformCornerRadiusPx, IntRect(topLeft, clip.size), IntSize(root.width, root.height))
+        return BlurArea.underShape(clip.uniformCornerRadiusPx, boundsInWindow, IntSize(root.width, root.height))
     }
 
-    private fun originInHost(): IntOffset? {
-        val host = windows.host ?: return null
-
-        return originOnScreen() - host.decorView.windowTopLeftOnScreen()
-    }
-
-    private fun originOnScreen(): IntOffset = view.topLeftOnScreen() + offsetInView().round()
+    private fun matrixToHost(): Matrix? = windows.host?.let { matrixToScreen().fromScreenTo(it.decorView) }
 
     private fun onBackdropChange() {
         val wasShowingSnapshot = source == UnderlaySource.Snapshot

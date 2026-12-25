@@ -42,7 +42,7 @@ class ViewCutoutTest {
     private lateinit var content: FrameLayout
     private lateinit var target: View
     private lateinit var underlay: ViewUnderlay
-    private lateinit var dialog: Dialog
+    private var dialog: Dialog? = null
 
     @Before
     fun showTheHost() = compose.runOnUiThread {
@@ -61,7 +61,9 @@ class ViewCutoutTest {
     }
 
     @After
-    fun closeTheOverlay() = compose.runOnUiThread { dialog.dismiss() }
+    fun closeTheOverlay() {
+        compose.runOnUiThread { dialog?.dismiss() }
+    }
 
     @Test
     fun theTargetStaysSharp() {
@@ -116,6 +118,25 @@ class ViewCutoutTest {
             Offset(TARGET_LEFT_PX + HALF_PX, TARGET_TOP_PX + HALF_PX)
         assertShows("the edge inside the scaled target", center - Offset(TARGET_PX - EDGE_PX, 0f), TARGET)
         assertShows("the edge inside the scaled target", center + Offset(TARGET_PX - EDGE_PX, 0f), TARGET)
+    }
+
+    @Test
+    fun aTargetInAScaledHostWindowIsCutOutAsItIsDrawn() {
+        compose.runOnUiThread {
+            compose.activity.window.decorView.run {
+                pivotX = 0f
+                scaleX = 0.5f
+            }
+        }
+        showTheOverlay()
+        val center = compose.runOnUiThread {
+            val (left, top) = IntArray(2).also(target::getLocationOnScreen)
+            Offset(left + HALF_PX / 2, top + HALF_PX)
+        }
+
+        assertShows("the target", center, TARGET)
+        assertShows("the edge inside the target", center + Offset(HALF_PX / 2 - EDGE_PX, 0f), TARGET)
+        assertShows("the host beside it", center + Offset(TARGET_PX.toFloat(), 0f), HOST.tinted(TINT))
     }
 
     @Test

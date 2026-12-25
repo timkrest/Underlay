@@ -69,8 +69,8 @@ internal data class RoundedRectangle(val cornerRadiusPx: Float) : Shape {
 }
 
 private fun CutoutPlacement.toPath(): Path {
-    val path = shape.createOutline(bounds.size, layoutDirection, density).toPath()
-    path.offset(bounds.left, bounds.top)
+    val path = shape.createOutline(size, layoutDirection, density).toPath()
+    path.transform(matrix)
     if (visible != bounds) path.op(Outline.Rectangle(visible).toPath(), Path.Op.INTERSECT)
 
     return path

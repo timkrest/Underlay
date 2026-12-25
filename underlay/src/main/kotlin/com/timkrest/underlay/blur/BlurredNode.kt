@@ -11,8 +11,7 @@ import android.graphics.RenderNode
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.unit.IntOffset
-import androidx.core.graphics.withSave
+import androidx.core.graphics.withScale
 import com.timkrest.underlay.snapshot.CaptureScale
 
 @RequiresApi(Build.VERSION_CODES.S)
@@ -48,13 +47,9 @@ internal class BlurredNode {
         node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colorFilter))
     }
 
-    fun draw(canvas: Canvas, originInHost: IntOffset, alpha: Int) {
+    fun draw(canvas: Canvas, alpha: Int) {
         node.setAlpha(alpha / OPAQUE.toFloat())
-        canvas.withSave {
-            translate(-originInHost.x.toFloat(), -originInHost.y.toFloat())
-            scale(CaptureScale.DOWNSCALE.toFloat(), CaptureScale.DOWNSCALE.toFloat())
-            drawRenderNode(node)
-        }
+        canvas.withScale(CaptureScale.DOWNSCALE.toFloat(), CaptureScale.DOWNSCALE.toFloat()) { drawRenderNode(node) }
     }
 
     fun discard() = node.discardDisplayList()

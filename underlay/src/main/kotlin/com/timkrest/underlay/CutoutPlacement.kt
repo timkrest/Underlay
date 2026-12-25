@@ -2,37 +2,44 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay
 
-import androidx.compose.ui.geometry.Offset
+import android.graphics.Matrix
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.timkrest.underlay.window.mapped
 
 @ConsistentCopyVisibility
 internal data class CutoutPlacement private constructor(
     val shape: Shape,
-    val bounds: Rect,
+    val size: Size,
+    val matrix: Matrix,
     val visible: Rect,
     val density: Density,
     val layoutDirection: LayoutDirection,
 ) {
 
-    fun relativeTo(origin: Offset): CutoutPlacement =
-        copy(bounds = bounds.translate(-origin), visible = visible.translate(-origin))
+    val bounds: Rect get() = matrix.mapped(size.toRect())
+
+    fun mappedBy(next: Matrix): CutoutPlacement =
+        copy(matrix = Matrix(matrix).apply { postConcat(next) }, visible = next.mapped(visible))
 
     companion object {
 
         fun orNull(
             shape: Shape,
-            bounds: Rect,
+            size: Size,
+            matrix: Matrix,
             visibleArea: Rect,
             density: Density,
             layoutDirection: LayoutDirection,
         ): CutoutPlacement? {
-            val visible = bounds.intersect(visibleArea)
+            val visible = matrix.mapped(size.toRect()).intersect(visibleArea)
             if (visible.isEmpty) return null
 
-            return CutoutPlacement(shape, bounds, visible, density, layoutDirection)
+            return CutoutPlacement(shape, size, matrix, visible, density, layoutDirection)
         }
     }
 }

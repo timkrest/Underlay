@@ -4,6 +4,7 @@ package com.timkrest.underlay
 
 import android.view.View
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
@@ -15,8 +16,9 @@ import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.timkrest.underlay.window.boundsOnScreen
-import com.timkrest.underlay.window.onScreen
+import androidx.compose.ui.unit.toSize
+import com.timkrest.underlay.window.mapped
+import com.timkrest.underlay.window.matrixToScreen
 import com.timkrest.underlay.window.visibleBoundsOnScreen
 
 internal fun interface CutoutTarget {
@@ -31,7 +33,9 @@ internal class ViewCutoutTarget(private val view: View) : CutoutTarget {
         val isRtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-        return CutoutPlacement.orNull(shape, view.boundsOnScreen(), visible, density, layoutDirection)
+        val size = Size(view.width.toFloat(), view.height.toFloat())
+
+        return CutoutPlacement.orNull(shape, size, view.matrixToScreen(), visible, density, layoutDirection)
     }
 }
 
@@ -63,10 +67,16 @@ internal class ComposeCutoutTarget(private var cutout: UnderlayCutout) :
         val view = requireView()
         val visibleView = view.visibleBoundsOnScreen() ?: return null
         val coordinates = requireLayoutCoordinates()
-        val root = coordinates.findRootCoordinates()
-        val bounds = view.onScreen(root.localBoundingBoxOf(coordinates, clipBounds = false))
-        val unclippedPart = view.onScreen(root.localBoundingBoxOf(coordinates, clipBounds = true))
+        val unclippedPart = coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = true)
+        val visible = view.matrixToScreen().mapped(unclippedPart).intersect(visibleView)
 
-        return CutoutPlacement.orNull(shape, bounds, unclippedPart.intersect(visibleView), requireDensity(), requireLayoutDirection())
+        return CutoutPlacement.orNull(
+            shape,
+            coordinates.size.toSize(),
+            coordinates.matrixToScreen(view),
+            visible,
+            requireDensity(),
+            requireLayoutDirection(),
+        )
     }
 }

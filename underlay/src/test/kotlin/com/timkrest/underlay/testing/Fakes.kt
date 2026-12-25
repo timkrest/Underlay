@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.colorspace.ColorSpace
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
-import androidx.compose.ui.unit.IntOffset
 import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.HostWindowEvents
 import com.timkrest.underlay.backdrop.HostWindowEventsFactory
@@ -47,7 +46,7 @@ internal class FakeImage(private val name: String) : ImageBitmap {
 
 internal class BlurredImage(val capture: ImageBitmap, val sigma: Float) : HostImage {
 
-    override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) = Unit
+    override fun draw(canvas: Canvas, area: Rect, colorFilter: ColorFilter?, alpha: Int) = Unit
 
     override fun toString(): String = "$capture blurred at $sigma"
 }
@@ -196,7 +195,7 @@ internal class FakeLiveHost(override var isDrawable: Boolean) : LiveHost {
         isStale = true
     }
 
-    override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) = Unit
+    override fun draw(canvas: Canvas, area: Rect, colorFilter: ColorFilter?, alpha: Int) = Unit
 
     override fun recordIfMissing() = Unit
 

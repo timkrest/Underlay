@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ObserverModifierNode
@@ -23,6 +22,7 @@ import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntSize
 import com.timkrest.underlay.backdrop.BlurRadius
+import com.timkrest.underlay.window.matrixToScreen
 import kotlin.math.roundToInt
 
 internal class UnderlayNode(private var element: UnderlayElement) :
@@ -107,7 +107,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             view = view,
             ownWindow = null,
             scope = coroutineScope,
-            offsetInView = { requireLayoutCoordinates().positionInRoot() },
+            matrixToScreen = { requireLayoutCoordinates().matrixToScreen(view) },
             shapeClip = { clipFor(requireLayoutCoordinates().size, cutout = null) },
             cutout = { element.cutout },
             onSourceChange = ::onSourceReported,

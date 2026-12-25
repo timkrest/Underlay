@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
-import androidx.compose.ui.unit.IntOffset
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
@@ -23,34 +22,33 @@ class BitmapImageTest {
     }
 
     @Test
-    fun aHostPixelLandsUnderTheOverlayAtItsOrigin() {
-        val drawn = drawnAt(originInHost = IntOffset(3, 0))
+    fun aHostPixelIsDrawnWhereTheHostHasIt() {
+        val drawn = drawn()
 
-        assertEquals(Color.RED, drawn.getPixel(RED_CENTER_PX - 3, 1))
+        assertEquals(Color.RED, drawn.getPixel(RED_CENTER_PX, 1))
+        assertEquals(Color.BLUE, drawn.getPixel(HOST_PX - 1, 1))
     }
 
     @Test
     fun outsideTheHostNothingIsDrawn() {
-        val drawn = drawnAt(originInHost = IntOffset(-5, 0))
-
-        assertEquals(Color.TRANSPARENT, drawn.getPixel(4, 1))
-        assertEquals(Color.BLUE, drawn.getPixel(5, 1))
+        assertEquals(Color.TRANSPARENT, drawn().getPixel(HOST_PX, 1))
     }
 
     @Test
     fun aSmallerCopyIsScaledToTheSameHost() {
-        val drawn = drawnAt(originInHost = IntOffset.Zero, hostPixelsPerPixel = 2 * CaptureScale.DOWNSCALE)
+        val drawn = drawn(hostPixelsPerPixel = 2 * CaptureScale.DOWNSCALE)
 
         assertEquals(Color.RED, drawn.getPixel(2 * RED_CENTER_PX, 1))
     }
 
-    private fun drawnAt(originInHost: IntOffset, hostPixelsPerPixel: Int = CaptureScale.DOWNSCALE): Bitmap =
+    private fun drawn(hostPixelsPerPixel: Int = CaptureScale.DOWNSCALE): Bitmap =
         createBitmap(AREA.width(), AREA.height()).also {
-            BitmapImage(snapshot, hostPixelsPerPixel).draw(Canvas(it), AREA, originInHost, colorFilter = null, alpha = 255)
+            BitmapImage(snapshot, hostPixelsPerPixel).draw(Canvas(it), AREA, colorFilter = null, alpha = 255)
         }
 
     private companion object {
         val AREA = Rect(0, 0, 48, 4)
         const val RED_CENTER_PX = 12
+        const val HOST_PX = 6 * CaptureScale.DOWNSCALE
     }
 }

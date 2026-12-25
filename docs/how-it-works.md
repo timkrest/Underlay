@@ -45,6 +45,11 @@ triple box blur on `Dispatchers.Default` below. Until the snapshot is ready only
 the first snapshot fades in over 200 ms. A failed recapture keeps the old snapshot unless the host
 has resized.
 
+The snapshot is drawn in the coordinates of the host window: the canvas takes the inverse of every
+move, scale and turn in the plane of the screen between the overlay and the window. A tilt out of
+that plane, such as `rotationY`, tilts the picture as well. The picture stays over the host while
+the overlay animates, and the blur keeps its strength on the screen.
+
 A capture the host refuses is a different case from one that fails. A host in the background is
 captured on its first frame back, and the old snapshot stays until then. A secure host under an
 insecure overlay, or a user who has reduced blur effects, drops the snapshot at once, and the

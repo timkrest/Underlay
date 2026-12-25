@@ -10,7 +10,6 @@ import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.unit.IntOffset
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.timkrest.underlay.halves
@@ -146,7 +145,7 @@ class SnapshotBlurTest {
     private fun HostImage.onHardwareCanvas(): ImageBitmap = Bitmap.createBitmap(DrawnOnTheGpu { drawOver(it) }).asImageBitmap()
 
     private fun HostImage.drawOver(canvas: Canvas) =
-        draw(canvas, Rect(0, 0, VIEW_PX, VIEW_PX), IntOffset.Zero, colorFilter = null, OPAQUE)
+        draw(canvas, Rect(0, 0, VIEW_PX, VIEW_PX), colorFilter = null, OPAQUE)
 
     private fun filledWith(color: Color): ImageBitmap =
         createBitmap(CAPTURE_PX, CAPTURE_PX).also { Canvas(it).drawRGB(0, (color.green * OPAQUE).toInt(), 0) }.asImageBitmap()
