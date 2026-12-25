@@ -16,12 +16,12 @@ internal sealed interface BlurArea {
 
     companion object {
 
-        fun underShape(cornerRadiusPx: Float?, boundsInWindow: IntRect, windowSize: IntSize): BlurArea {
+        fun underShape(uniformCornerRadiusPx: Float?, boundsInWindow: IntRect, windowSize: IntSize): BlurArea {
             val isLaidOut = windowSize.width > 0 && windowSize.height > 0
             val coversWindow = boundsInWindow.topLeft == IntOffset.Zero && boundsInWindow.size == windowSize
-            if (!isLaidOut || !coversWindow || cornerRadiusPx == null) return SnapshotOnly
+            if (!isLaidOut || !coversWindow || uniformCornerRadiusPx == null) return SnapshotOnly
 
-            return UnderWindow(cornerRadiusPx)
+            return UnderWindow(uniformCornerRadiusPx)
         }
     }
 }

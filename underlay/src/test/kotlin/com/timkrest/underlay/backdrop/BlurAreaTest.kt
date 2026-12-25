@@ -33,7 +33,7 @@ class BlurAreaTest {
 
     @Test
     fun `an unsupported shape gets no system blur`() {
-        val area = BlurArea.underShape(cornerRadiusPx = null, IntRect(IntOffset.Zero, WINDOW), WINDOW)
+        val area = BlurArea.underShape(uniformCornerRadiusPx = null, IntRect(IntOffset.Zero, WINDOW), WINDOW)
 
         assertEquals(BlurArea.SnapshotOnly, area)
     }

@@ -4,11 +4,10 @@ package com.timkrest.underlay.snapshot
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Path
 import android.graphics.Rect
 import androidx.compose.ui.unit.IntOffset
 
 internal interface HostImage {
 
-    fun draw(canvas: Canvas, area: Rect, clip: Path?, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int)
+    fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int)
 }

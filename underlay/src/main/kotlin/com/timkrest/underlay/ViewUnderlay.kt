@@ -13,8 +13,6 @@ import androidx.annotation.Px
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
-import com.timkrest.underlay.blur.SnapshotBlur
-import com.timkrest.underlay.window.findActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -52,6 +50,10 @@ public class ViewUnderlay internal constructor(
     private val previousBackground = view.background
     private val drawable = UnderlayDrawable(previousBackground, tint, fallback)
     private var binding: Binding? = null
+        set(value) {
+            field = value
+            drawable.controller = value?.controller
+        }
     private var isRemoved = false
 
     private val attachListener = object : View.OnAttachStateChangeListener {
@@ -143,22 +145,16 @@ public class ViewUnderlay internal constructor(
 
         val scope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
         val controller = UnderlayController(
-            blur = SnapshotBlur.bestFor(view),
+            view = view,
+            ownWindow = overlayWindow,
             scope = scope,
+            clip = { drawable.clip },
             onSourceChange = ::onSourceReported,
             onRedraw = drawable::invalidateSelf,
         )
         binding = Binding(scope, controller)
-        drawable.controller = controller
         view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
-        controller.bind(
-            view = view,
-            activity = view.context.findActivity(),
-            ownWindow = overlayWindow,
-            radius = BlurRadius.ofPx(blurRadius),
-            isLive = liveSnapshot,
-            clip = { drawable.clip },
-        )
+        controller.start(BlurRadius.ofPx(blurRadius), liveSnapshot)
     }
 
     private fun rebind() {
@@ -173,7 +169,6 @@ public class ViewUnderlay internal constructor(
         this.binding = null
 
         view.viewTreeObserver.removeOnPreDrawListener(beforeDraw)
-        drawable.controller = null
         binding.controller.release()
         binding.scope.cancel()
     }

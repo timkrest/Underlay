@@ -4,7 +4,6 @@ package com.timkrest.underlay.window
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RenderNode
 import android.os.Build
@@ -12,13 +11,11 @@ import android.view.View
 import android.view.Window
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.unit.IntOffset
-import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.blur.BlurredNode
 import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.LiveHost
 import kotlin.math.ceil
 
-private const val HOST_PIXELS_PER_NODE_PIXEL = CaptureScale.DOWNSCALE
 private const val BLUR_REACH_IN_SIGMAS = 3f
 
 internal fun liveHostOrNull(host: Window?, overlay: View, mayShowHost: () -> Boolean): LiveHost? {
@@ -35,35 +32,31 @@ private class RenderNodeLiveHost(private val decorView: View, private val maySho
     private val regionUnderOverlay = Rect()
     private var isStale = true
 
+    override var sigma = 0f
+
     override val isDrawable: Boolean get() = mayShowHost() && decorView.isDrawable()
 
     override fun markStale() {
         isStale = true
     }
 
-    override fun draw(
-        canvas: Canvas,
-        area: Rect,
-        clip: Path?,
-        originInHost: IntOffset,
-        radius: BlurRadius,
-        colorFilter: ColorFilter?,
-        alpha: Int,
-    ) {
+    override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) {
+        if (!canvas.isHardwareAccelerated) return
+
         val hostHasUndrawnChanges = decorView.isDirty
         if (hostHasUndrawnChanges) {
             decorView.invalidate()
         } else if (isStale || !hostContent.hasDisplayList()) {
             recordHostContent()
         }
-        if (!hostContent.hasDisplayList() || !placeRegionUnder(area, originInHost, radius)) return
+        if (!hostContent.hasDisplayList() || !placeRegionUnder(area, originInHost)) return
 
         if (isStale || !blurredHost.isRecordedOver(regionUnderOverlay)) {
             blurredHost.record(regionUnderOverlay) { drawRenderNode(hostContent) }
         }
         isStale = false
-        blurredHost.setEffect(radius.snapshotSigma, colorFilter)
-        blurredHost.draw(canvas, area, clip, originInHost, alpha)
+        blurredHost.setEffect(sigma, colorFilter)
+        blurredHost.draw(canvas, originInHost, alpha)
     }
 
     override fun discard() {
@@ -77,21 +70,19 @@ private class RenderNodeLiveHost(private val decorView: View, private val maySho
         hostContent.setPosition(0, 0, width, height)
 
         val recording = hostContent.beginRecording(width, height)
-        recording.scale(1f / HOST_PIXELS_PER_NODE_PIXEL, 1f / HOST_PIXELS_PER_NODE_PIXEL)
+        recording.scale(1f / CaptureScale.DOWNSCALE, 1f / CaptureScale.DOWNSCALE)
         decorView.draw(recording)
         hostContent.endRecording()
     }
 
-    private fun placeRegionUnder(area: Rect, originInHost: IntOffset, radius: BlurRadius): Boolean {
-        val reach = ceil(radius.snapshotSigma * BLUR_REACH_IN_SIGMAS).toInt()
+    private fun placeRegionUnder(area: Rect, originInHost: IntOffset): Boolean {
+        val reach = ceil(sigma * BLUR_REACH_IN_SIGMAS).toInt()
         regionUnderOverlay.set(
-            (originInHost.x + area.left).floorDiv(HOST_PIXELS_PER_NODE_PIXEL) - reach,
-            (originInHost.y + area.top).floorDiv(HOST_PIXELS_PER_NODE_PIXEL) - reach,
-            (originInHost.x + area.right).ceilDiv(HOST_PIXELS_PER_NODE_PIXEL) + reach,
-            (originInHost.y + area.bottom).ceilDiv(HOST_PIXELS_PER_NODE_PIXEL) + reach,
+            CaptureScale.snapshotFloor(originInHost.x + area.left) - reach,
+            CaptureScale.snapshotFloor(originInHost.y + area.top) - reach,
+            CaptureScale.snapshotCeil(originInHost.x + area.right) + reach,
+            CaptureScale.snapshotCeil(originInHost.y + area.bottom) + reach,
         )
         return regionUnderOverlay.intersect(0, 0, hostContent.width, hostContent.height)
     }
 }
-
-private fun Int.ceilDiv(divisor: Int): Int = -(-this).floorDiv(divisor)

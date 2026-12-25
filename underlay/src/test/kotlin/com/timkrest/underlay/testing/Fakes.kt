@@ -4,7 +4,6 @@ package com.timkrest.underlay.testing
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Path
 import android.graphics.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
@@ -12,15 +11,14 @@ import androidx.compose.ui.graphics.colorspace.ColorSpace
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.unit.IntOffset
 import com.timkrest.underlay.backdrop.BlurArea
-import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.backdrop.HostWindowEvents
 import com.timkrest.underlay.backdrop.HostWindowEventsFactory
 import com.timkrest.underlay.backdrop.SystemBlurBehind
 import com.timkrest.underlay.backdrop.SystemBlurFactory
-import com.timkrest.underlay.blur.SnapshotBlur
 import com.timkrest.underlay.snapshot.HostCapture
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.LiveHost
+import com.timkrest.underlay.snapshot.SnapshotBlur
 import kotlinx.coroutines.CompletableDeferred
 
 internal class FakeImage(private val name: String) : ImageBitmap {
@@ -47,7 +45,7 @@ internal class FakeImage(private val name: String) : ImageBitmap {
 
 internal class BlurredImage(val capture: ImageBitmap, val sigma: Float) : HostImage {
 
-    override fun draw(canvas: Canvas, area: Rect, clip: Path?, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) = Unit
+    override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) = Unit
 
     override fun toString(): String = "$capture blurred at $sigma"
 }
@@ -176,20 +174,13 @@ internal class FakeLiveHost(override var isDrawable: Boolean) : LiveHost {
     var discards = 0
         private set
     var isStale = false
+    override var sigma = 0f
 
     override fun markStale() {
         isStale = true
     }
 
-    override fun draw(
-        canvas: Canvas,
-        area: Rect,
-        clip: Path?,
-        originInHost: IntOffset,
-        radius: BlurRadius,
-        colorFilter: ColorFilter?,
-        alpha: Int,
-    ) = Unit
+    override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) = Unit
 
     override fun discard() {
         discards++

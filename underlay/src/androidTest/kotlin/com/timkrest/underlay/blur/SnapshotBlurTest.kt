@@ -17,6 +17,7 @@ import com.timkrest.underlay.halves
 import com.timkrest.underlay.pixelAt
 import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.HostImage
+import com.timkrest.underlay.snapshot.SnapshotBlur
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -107,7 +108,7 @@ class SnapshotBlurTest {
     private fun HostImage.onHardwareCanvas(): ImageBitmap = Bitmap.createBitmap(DrawnOnTheGpu { drawOver(it) }).asImageBitmap()
 
     private fun HostImage.drawOver(canvas: Canvas) =
-        draw(canvas, Rect(0, 0, VIEW_PX, VIEW_PX), clip = null, IntOffset.Zero, colorFilter = null, OPAQUE)
+        draw(canvas, Rect(0, 0, VIEW_PX, VIEW_PX), IntOffset.Zero, colorFilter = null, OPAQUE)
 
     private fun filledWith(color: Color): ImageBitmap =
         createBitmap(CAPTURE_PX, CAPTURE_PX).also { Canvas(it).drawRGB(0, (color.green * OPAQUE).toInt(), 0) }.asImageBitmap()

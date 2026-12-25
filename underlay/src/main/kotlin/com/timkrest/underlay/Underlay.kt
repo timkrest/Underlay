@@ -20,33 +20,23 @@ public fun Modifier.blurredUnderlay(
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
 ): Modifier = this then UnderlayElement(blurRadius, tint, fallback, liveSnapshot, state, shape, requireNoise(noise), onSourceChange)
 
-@Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
-public fun Modifier.blurredUnderlay(
-    blurRadius: Dp,
-    tint: Color,
-    fallback: Color,
-    liveSnapshot: Boolean = false,
-    state: UnderlayState? = null,
-    onSourceChange: ((UnderlaySource) -> Unit)? = null,
-): Modifier = blurredUnderlay(blurRadius, tint, fallback, liveSnapshot, state, shape = null, noise = 0f, onSourceChange)
-
-private data class UnderlayElement(
-    private val blurRadius: Dp,
-    private val tint: Color,
-    private val fallback: Color,
-    private val liveSnapshot: Boolean,
-    private val state: UnderlayState?,
-    private val shape: Shape?,
-    private val noise: Float,
-    private val onSourceChange: ((UnderlaySource) -> Unit)?,
+internal data class UnderlayElement(
+    val blurRadius: Dp,
+    val tint: Color,
+    val fallback: Color,
+    val liveSnapshot: Boolean,
+    val state: UnderlayState?,
+    val shape: Shape?,
+    val noise: Float,
+    val onSourceChange: ((UnderlaySource) -> Unit)?,
 ) : ModifierNodeElement<UnderlayNode>() {
 
-    override fun create(): UnderlayNode =
-        UnderlayNode(blurRadius, tint, fallback, liveSnapshot, state, shape, noise, onSourceChange)
+    override fun create(): UnderlayNode = UnderlayNode(this)
 
-    override fun update(node: UnderlayNode) {
-        node.update(blurRadius, tint, fallback, liveSnapshot, state, shape, noise, onSourceChange)
-    }
+    override fun update(node: UnderlayNode) = node.update(this)
+
+    fun paintsLike(other: UnderlayElement): Boolean =
+        tint == other.tint && fallback == other.fallback && shape == other.shape && noise == other.noise
 
     override fun InspectorInfo.inspectableProperties() {
         name = "blurredUnderlay"

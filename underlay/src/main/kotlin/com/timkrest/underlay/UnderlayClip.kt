@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.Path as ComposePath
 
-internal class UnderlayClip(val path: Path, val size: IntSize, val cornerRadiusPx: Float?) {
+internal class UnderlayClip(val path: Path, val size: IntSize, val uniformCornerRadiusPx: Float?) {
 
     companion object {
 

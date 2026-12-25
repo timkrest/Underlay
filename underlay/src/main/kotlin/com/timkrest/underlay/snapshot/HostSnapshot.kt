@@ -4,7 +4,6 @@ package com.timkrest.underlay.snapshot
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.timkrest.underlay.UnderlaySource
-import com.timkrest.underlay.blur.SnapshotBlur
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext

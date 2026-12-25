@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay
 
-import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Rect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.nativeCanvas
@@ -23,26 +21,14 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.timkrest.underlay.backdrop.BlurRadius
-import com.timkrest.underlay.blur.SnapshotBlur
-import com.timkrest.underlay.window.findActivity
 import kotlin.math.roundToInt
 
-internal class UnderlayNode(
-    private var blurRadius: Dp,
-    private var tint: Color,
-    private var fallback: Color,
-    private var liveSnapshot: Boolean,
-    private var state: UnderlayState?,
-    private var shape: Shape?,
-    private var noise: Float,
-    private var onSourceChange: ((UnderlaySource) -> Unit)?,
-) : Modifier.Node(),
+internal class UnderlayNode(private var element: UnderlayElement) :
+    Modifier.Node(),
     DrawModifierNode,
     CompositionLocalConsumerModifierNode,
     ObserverModifierNode {
@@ -50,7 +36,6 @@ internal class UnderlayNode(
     private val painter = UnderlayPainter()
     private val bounds = Rect()
     private var controller: UnderlayController? = null
-    private var activity: Activity? = null
     private var configuration: Configuration? = null
     private var refreshes = 0
     private var clip: UnderlayClip? = null
@@ -59,100 +44,75 @@ internal class UnderlayNode(
     override val shouldAutoInvalidate: Boolean get() = false
 
     override fun onAttach() {
-        controller = UnderlayController(
-            blur = SnapshotBlur.bestFor(requireView()),
-            scope = coroutineScope,
-            onSourceChange = ::onSourceReported,
-            onRedraw = ::redraw,
-        )
-        readHostContext()
-        bindWindows()
+        readRecaptureTriggers()
+        bind()
     }
 
     override fun onDetach() {
         controller?.release()
         controller = null
-        state?.withdraw(this)
-        activity = null
+        element.state?.withdraw(this)
         configuration = null
     }
 
     override fun onObservedReadsChanged() {
-        val previousActivity = activity
         val previousConfiguration = configuration
         val previousRefreshes = refreshes
-        readHostContext()
+        readRecaptureTriggers()
 
-        when {
-            activity !== previousActivity -> {
-                controller?.unbind()
-                bindWindows()
-            }
-            configuration != previousConfiguration || refreshes != previousRefreshes -> controller?.recapture()
-        }
+        if (configuration != previousConfiguration || refreshes != previousRefreshes) controller?.recapture()
     }
 
     override fun onDensityChange() {
         controller?.setRadius(blurRadiusInPx())
     }
 
-    fun update(
-        blurRadius: Dp,
-        tint: Color,
-        fallback: Color,
-        liveSnapshot: Boolean,
-        state: UnderlayState?,
-        shape: Shape?,
-        noise: Float,
-        onSourceChange: ((UnderlaySource) -> Unit)?,
-    ) {
-        val isRadiusNew = this.blurRadius != blurRadius
-        val isLivenessNew = this.liveSnapshot != liveSnapshot
-        val previousState = this.state
-        val isStateNew = previousState !== state
-        val isRepaintNeeded = this.tint != tint || this.fallback != fallback || this.shape != shape || this.noise != noise
-
-        this.blurRadius = blurRadius
-        this.tint = tint
-        this.fallback = fallback
-        this.liveSnapshot = liveSnapshot
-        this.state = state
-        this.shape = shape
-        this.noise = noise
-        this.onSourceChange = onSourceChange
+    fun update(element: UnderlayElement) {
+        val previous = this.element
+        this.element = element
         if (!isAttached) return
 
-        if (isRadiusNew) controller?.setRadius(blurRadiusInPx())
-        if (isLivenessNew) controller?.setLive(liveSnapshot)
-        if (isStateNew) {
-            previousState?.withdraw(this)
-            state?.report(this, controller?.source)
-            readHostContext()
+        if (previous.blurRadius != element.blurRadius) controller?.setRadius(blurRadiusInPx())
+        if (previous.liveSnapshot != element.liveSnapshot) controller?.setLive(element.liveSnapshot)
+        if (previous.state !== element.state) {
+            previous.state?.withdraw(this)
+            element.state?.report(this, controller?.source)
+            readRecaptureTriggers()
         }
-        if (isRepaintNeeded) invalidateDraw()
+        if (!element.paintsLike(previous)) invalidateDraw()
     }
 
     override fun ContentDrawScope.draw() {
         bounds.set(0, 0, size.width.roundToInt(), size.height.roundToInt())
         val clip = clipFor(IntSize(bounds.width(), bounds.height()))
-        painter.draw(drawContext.canvas.nativeCanvas, bounds, controller, tint.toArgb(), fallback.toArgb(), clip?.path, noise)
+        painter.draw(
+            drawContext.canvas.nativeCanvas,
+            bounds,
+            controller,
+            element.tint.toArgb(),
+            element.fallback.toArgb(),
+            clip?.path,
+            element.noise,
+        )
         drawContent()
     }
 
-    private fun bindWindows() {
-        controller?.bind(
+    private fun bind() {
+        val controller = UnderlayController(
             view = requireView(),
-            activity = activity,
             ownWindow = null,
-            radius = blurRadiusInPx(),
-            isLive = liveSnapshot,
+            scope = coroutineScope,
             offsetInView = { requireLayoutCoordinates().positionInRoot() },
             clip = { clipFor(requireLayoutCoordinates().size) },
+            onSourceChange = ::onSourceReported,
+            onRedraw = ::redraw,
         )
+        this.controller = controller
+        controller.start(blurRadiusInPx(), element.liveSnapshot)
     }
 
     private fun clipFor(size: IntSize): UnderlayClip? {
-        val shape = shape ?: return null
+        val shape = element.shape ?: return null
         val key = ClipKey(shape, size, requireDensity(), requireLayoutDirection())
         if (key == clipKey) return clip
 
@@ -162,21 +122,20 @@ internal class UnderlayNode(
 
     private data class ClipKey(val shape: Shape, val size: IntSize, val density: Density, val layoutDirection: LayoutDirection)
 
-    private fun readHostContext() {
+    private fun readRecaptureTriggers() {
         observeReads {
-            activity = currentValueOf(LocalContext).findActivity()
             configuration = currentValueOf(LocalConfiguration)
-            refreshes = state?.refreshes ?: 0
+            refreshes = element.state?.refreshes ?: 0
         }
     }
 
-    private fun blurRadiusInPx(): BlurRadius = BlurRadius.ofPx(with(requireDensity()) { blurRadius.toPx() })
+    private fun blurRadiusInPx(): BlurRadius = BlurRadius.ofPx(with(requireDensity()) { element.blurRadius.toPx() })
 
     private fun onSourceReported(source: UnderlaySource) {
         if (!isAttached) return
 
-        state?.report(this, source)
-        onSourceChange?.invoke(source)
+        element.state?.report(this, source)
+        element.onSourceChange?.invoke(source)
     }
 
     private fun redraw() {

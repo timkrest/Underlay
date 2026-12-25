@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.window
 
-import android.app.Activity
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -17,8 +16,8 @@ internal class UnderlayWindows(val overlay: OverlayWindow?, val host: Window?) {
 
     companion object {
 
-        fun resolve(view: View, activity: Activity?, windowManager: WindowManager?, ownWindow: Window?): UnderlayWindows {
-            val activityWindow = activity?.window
+        fun resolve(view: View, windowManager: WindowManager?, ownWindow: Window?): UnderlayWindows {
+            val activityWindow = view.context.findActivity()?.window
 
             if (view.rootView === activityWindow?.decorView) {
                 val overlay = if (activityWindow.isOverlay()) OverlayWindow.OfWindow(activityWindow) else null

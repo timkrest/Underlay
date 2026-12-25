@@ -6,9 +6,9 @@ internal object CaptureScale {
 
     const val DOWNSCALE = 4
 
-    fun snapshotFloor(hostPixels: Int): Int = hostPixels / DOWNSCALE
+    fun snapshotFloor(hostPixels: Int): Int = hostPixels.floorDiv(DOWNSCALE)
 
-    fun snapshotCeil(hostPixels: Int): Int = (hostPixels + DOWNSCALE - 1) / DOWNSCALE
+    fun snapshotCeil(hostPixels: Int): Int = -(-hostPixels).floorDiv(DOWNSCALE)
 
     fun hostPixels(snapshotPixels: Int): Int = snapshotPixels * DOWNSCALE
 

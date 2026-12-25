@@ -5,36 +5,20 @@ package com.timkrest.underlay.snapshot
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 
-internal class BitmapImage(private val bitmap: Bitmap) : HostImage {
+internal class BitmapImage(private val bitmap: Bitmap, private val hostPixelsPerPixel: Int = CaptureScale.DOWNSCALE) : HostImage {
 
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val source = Rect()
-    private val destination = Rect()
+    private val paint = bitmap.paintUntouchedByForceDark()
 
-    override fun draw(canvas: Canvas, area: Rect, clip: Path?, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) {
-        val placement = SnapshotPlacement.of(
-            originInHost = originInHost + IntOffset(area.left, area.top),
-            size = IntSize(area.width(), area.height()),
-            snapshot = IntSize(bitmap.width, bitmap.height),
-        ) ?: return
-
-        placement.source.copyInto(source)
-        placement.destination.translate(area.left, area.top).copyInto(destination)
+    override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) {
         paint.colorFilter = colorFilter
         paint.alpha = alpha
-        canvas.withClip(area) {
-            if (clip != null) clipPath(clip)
-            drawBitmap(bitmap, source, destination, paint)
+        canvas.withTranslation(-originInHost.x.toFloat(), -originInHost.y.toFloat()) {
+            scale(hostPixelsPerPixel.toFloat(), hostPixelsPerPixel.toFloat())
+            drawRect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat(), paint)
         }
     }
-
-    private fun IntRect.copyInto(rect: Rect) = rect.set(left, top, right, bottom)
 }

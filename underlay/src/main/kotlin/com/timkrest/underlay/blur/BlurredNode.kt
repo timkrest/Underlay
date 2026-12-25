@@ -4,7 +4,6 @@ package com.timkrest.underlay.blur
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Path
 import android.graphics.RecordingCanvas
 import android.graphics.Rect
 import android.graphics.RenderEffect
@@ -13,10 +12,8 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.unit.IntOffset
-import androidx.core.graphics.withClip
+import androidx.core.graphics.withSave
 import com.timkrest.underlay.snapshot.CaptureScale
-
-private const val HOST_PIXELS_PER_NODE_PIXEL = CaptureScale.DOWNSCALE.toFloat()
 
 @RequiresApi(Build.VERSION_CODES.S)
 internal class BlurredNode {
@@ -51,12 +48,11 @@ internal class BlurredNode {
         node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colorFilter))
     }
 
-    fun draw(canvas: Canvas, area: Rect, clip: Path?, originInHost: IntOffset, alpha: Int) {
+    fun draw(canvas: Canvas, originInHost: IntOffset, alpha: Int) {
         node.setAlpha(alpha / OPAQUE.toFloat())
-        canvas.withClip(area) {
-            if (clip != null) clipPath(clip)
+        canvas.withSave {
             translate(-originInHost.x.toFloat(), -originInHost.y.toFloat())
-            scale(HOST_PIXELS_PER_NODE_PIXEL, HOST_PIXELS_PER_NODE_PIXEL)
+            scale(CaptureScale.DOWNSCALE.toFloat(), CaptureScale.DOWNSCALE.toFloat())
             drawRenderNode(node)
         }
     }

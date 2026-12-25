@@ -4,7 +4,6 @@ package com.timkrest.underlay.window
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
@@ -16,13 +15,17 @@ import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.withSave
+import androidx.core.graphics.withScale
 import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.HostCapture
+import com.timkrest.underlay.snapshot.averagedInPairs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 private const val CAPTURE_ATTEMPTS = 3
+private const val COPY_DOWNSCALE = CaptureScale.DOWNSCALE / 2
 
 private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -32,40 +35,36 @@ internal class WindowCapture(private val window: Window, private val isAllowed: 
         repeat(CAPTURE_ATTEMPTS) {
             awaitDrawnFrame()
             if (!isAllowed()) return null
-            val destination = window.createCaptureBitmap()
-            if (destination != null && window.captureInto(destination)) {
-                return destination.takeIf { isAllowed() }?.asImageBitmap()
-            }
+            val captured = window.captureDownscaled()
+            if (captured != null) return captured.takeIf { isAllowed() }?.asImageBitmap()
         }
 
         return null
     }
 }
 
-internal fun Window.createCaptureBitmap(): Bitmap? {
+internal suspend fun Window.captureDownscaled(): Bitmap? {
     val view = decorView
     if (!view.isDrawable()) return null
 
-    return createBitmap(
-        width = CaptureScale.snapshotFloor(view.width).coerceAtLeast(1),
-        height = CaptureScale.snapshotFloor(view.height).coerceAtLeast(1),
+    val width = CaptureScale.snapshotCeil(view.width)
+    val height = CaptureScale.snapshotCeil(view.height)
+    val halfway = copyHalfwayDownscaled() ?: return view.drawDownscaled(width, height)
+
+    return withContext(Dispatchers.Default) { halfway.averagedInPairs(width, height) }
+}
+
+private suspend fun Window.copyHalfwayDownscaled(): Bitmap? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+
+    val halfway = createBitmap(
+        width = (decorView.width / COPY_DOWNSCALE).coerceAtLeast(1),
+        height = (decorView.height / COPY_DOWNSCALE).coerceAtLeast(1),
     )
-}
-
-internal suspend fun Window.captureInto(destination: Bitmap): Boolean {
-    val view = decorView
-    if (!view.isDrawable()) return false
-
-    return copyPixelsInto(destination) || view.drawScaledInto(destination)
-}
-
-private suspend fun Window.copyPixelsInto(destination: Bitmap): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-
     return try {
-        requestPixelCopy(destination)
+        halfway.takeIf { requestPixelCopy(it) }
     } catch (noBackingSurface: IllegalArgumentException) {
-        false
+        null
     }
 }
 
@@ -74,30 +73,19 @@ private suspend fun Window.requestPixelCopy(destination: Bitmap): Boolean =
     suspendCancellableCoroutine { continuation ->
         PixelCopy.request(
             this,
-            hostPixelsCapturedInto(destination),
+            Rect(0, 0, destination.width * COPY_DOWNSCALE, destination.height * COPY_DOWNSCALE),
             destination,
             { result -> continuation.resume(result == PixelCopy.SUCCESS) },
             mainHandler,
         )
     }
 
-private fun hostPixelsCapturedInto(destination: Bitmap) = Rect(
-    0,
-    0,
-    CaptureScale.hostPixels(destination.width),
-    CaptureScale.hostPixels(destination.height),
-)
-
-private fun View.drawScaledInto(destination: Bitmap): Boolean = try {
-    destination.eraseColor(Color.TRANSPARENT)
-    Canvas(destination).withSave {
-        val scale = 1f / CaptureScale.DOWNSCALE
-        scale(scale, scale)
-        draw(this)
+private fun View.drawDownscaled(width: Int, height: Int): Bitmap? = try {
+    createBitmap(width, height).also { drawn ->
+        Canvas(drawn).withScale(1f / CaptureScale.DOWNSCALE, 1f / CaptureScale.DOWNSCALE) { draw(this) }
     }
-    true
 } catch (softwareRenderingRefused: RuntimeException) {
-    false
+    null
 }
 
 internal fun View.isDrawable(): Boolean = isShown && width > 0 && height > 0

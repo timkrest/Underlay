@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
 import com.timkrest.underlay.snapshot.BitmapImage
 import com.timkrest.underlay.snapshot.HostImage
+import com.timkrest.underlay.snapshot.SnapshotBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex

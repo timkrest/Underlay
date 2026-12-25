@@ -16,44 +16,39 @@ internal class UnderlayBackdrop(
     private val onLiveHostDrawn: () -> Unit,
 ) {
 
-    private enum class Rung { SystemBlur, Snapshot }
+    private enum class Stage(val isOnHost: Boolean) {
+        Idle(isOnHost = false),
+        SystemBlur(isOnHost = false),
+        Captured(isOnHost = true),
+        Live(isOnHost = true),
+        LiveUntilCaptured(isOnHost = true),
+        Released(isOnHost = false),
+    }
 
-    private enum class HostDrawing { Captured, Live, LiveUntilCaptured }
-
-    private var rung: Rung? = null
-    private var hostDrawing = HostDrawing.Captured
+    private var stage = Stage.Idle
     private var area: BlurArea = BlurArea.BehindWindow
     private var isLive = false
-    private var isReleased = false
-
-    var radius = BlurRadius.None
-        private set
+    private var radius = BlurRadius.None
 
     private val systemBlur = systemBlur?.invoke(::climbLadder)
     private val snapshot = snapshot?.invoke(::onSnapshotChange)
     private val hostEvents = hostEvents?.invoke(::startOver, ::onHostDrawn)
 
-    val image: HostImage? get() = snapshot?.image
-
-    val liveHostToDraw: LiveHost? get() = liveHost?.takeIf { drawsHostLive }
+    val image: HostImage? get() = if (drawsHostLive) liveHost else snapshot?.image
 
     val source: UnderlaySource
         get() = when {
-            rung == Rung.SystemBlur -> UnderlaySource.SystemBlur
+            stage == Stage.SystemBlur -> UnderlaySource.SystemBlur
             snapshot == null -> UnderlaySource.Fallback
             drawsHostLive -> UnderlaySource.Snapshot
             else -> snapshot.source
         }
 
     private val drawsHostLive: Boolean
-        get() = when (hostDrawing) {
-            HostDrawing.Captured -> false
-            HostDrawing.Live -> true
-            HostDrawing.LiveUntilCaptured -> liveHost?.isDrawable == true
-        }
+        get() = stage == Stage.Live || (stage == Stage.LiveUntilCaptured && liveHost?.isDrawable == true)
 
     fun start(radius: BlurRadius, isLive: Boolean, area: BlurArea) {
-        this.radius = radius
+        useRadius(radius)
         this.isLive = isLive
         this.area = area
         climbLadder()
@@ -73,110 +68,116 @@ internal class UnderlayBackdrop(
     }
 
     fun setRadius(radius: BlurRadius) {
-        this.radius = radius
-        if (rung == Rung.SystemBlur) return climbLadder()
+        useRadius(radius)
+        if (stage == Stage.SystemBlur) return climbLadder()
 
         snapshot?.reblur(radius.snapshotSigma)
         if (drawsHostLive) onChange()
     }
 
     fun recheckLiveHost() {
-        if (isReleased || rung != Rung.Snapshot) return
+        if (!stage.isOnHost) return
 
         val canDraw = canDrawHostLive()
-        if (canDraw == (hostDrawing == HostDrawing.Live)) return
+        if (canDraw == (stage == Stage.Live)) return
 
         if (canDraw) drawHostLive() else handOverToCapture()
         onChange()
     }
 
     fun reassertSystemBlur() {
-        if (rung == Rung.SystemBlur) climbLadder()
+        if (stage == Stage.SystemBlur) climbLadder()
     }
 
     fun recapture() {
-        if (rung == Rung.SystemBlur || hostDrawing == HostDrawing.Live) return
-
-        snapshot?.capture(radius.snapshotSigma)
+        if (stage.isOnHost && stage != Stage.Live) snapshot?.capture(radius.snapshotSigma)
     }
 
     fun startOver() {
-        if (isReleased) return
+        if (!stage.isOnHost) return
 
-        if (hostDrawing == HostDrawing.LiveUntilCaptured) drawHostCaptured()
+        if (stage == Stage.LiveUntilCaptured) drawHostCaptured()
         snapshot?.discard()
         recapture()
         onChange()
     }
 
     fun release() {
-        isReleased = true
+        stage = Stage.Released
         hostEvents?.release()
         systemBlur?.release()
         snapshot?.discard()
         liveHost?.discard()
     }
 
+    private fun useRadius(radius: BlurRadius) {
+        this.radius = radius
+        liveHost?.sigma = radius.snapshotSigma
+    }
+
     private fun climbLadder() {
-        if (isReleased) return
+        if (stage == Stage.Released) return
 
-        val reached = if (systemBlur?.request(radius.windowPx, area) == true) Rung.SystemBlur else Rung.Snapshot
-        if (reached == rung) return
+        val isGranted = systemBlur?.request(radius.windowPx, area) == true
+        val isStanding = if (isGranted) stage == Stage.SystemBlur else stage.isOnHost
+        if (isStanding) return
 
-        rung = reached
-        if (canDrawHostLive()) hostDrawing = HostDrawing.Live else drawHostCaptured()
-        when (reached) {
-            Rung.SystemBlur -> snapshot?.discard()
-            Rung.Snapshot -> {
-                systemBlur?.withdraw()
-                if (hostDrawing == HostDrawing.Captured) snapshot?.capture(radius.snapshotSigma)
-            }
-        }
+        if (isGranted) climbToSystemBlur() else descendToHost()
         followHostDraws()
         onChange()
     }
 
-    private fun onHostDrawn() {
-        if (isReleased) return
+    private fun climbToSystemBlur() {
+        stage = Stage.SystemBlur
+        snapshot?.discard()
+        liveHost?.discard()
+    }
 
-        if (hostDrawing != HostDrawing.Live) {
-            snapshot?.captureWhenIdle(radius.snapshotSigma)
-            return
+    private fun descendToHost() {
+        systemBlur?.withdraw()
+        if (canDrawHostLive()) {
+            stage = Stage.Live
+        } else {
+            stage = Stage.Captured
+            recapture()
         }
+    }
 
-        liveHost?.markStale()
-        onLiveHostDrawn()
+    private fun onHostDrawn() {
+        if (stage == Stage.Live) {
+            liveHost?.markStale()
+            onLiveHostDrawn()
+        } else if (stage.isOnHost) {
+            snapshot?.captureWhenIdle(radius.snapshotSigma)
+        }
     }
 
     private fun onSnapshotChange() {
-        val isHandOverDone = hostDrawing == HostDrawing.LiveUntilCaptured && snapshot?.source != UnderlaySource.Pending
+        val isHandOverDone = stage == Stage.LiveUntilCaptured && snapshot?.source != UnderlaySource.Pending
         if (isHandOverDone) drawHostCaptured()
         onChange()
     }
 
     private fun canDrawHostLive(): Boolean =
-        isLive &&
-            rung == Rung.Snapshot &&
-            liveHost?.isDrawable == true &&
-            hostEvents?.showsExternalContent == false
+        isLive && liveHost?.isDrawable == true && hostEvents?.showsExternalContent == false
 
     private fun drawHostLive() {
-        hostDrawing = HostDrawing.Live
+        stage = Stage.Live
         liveHost?.markStale()
         snapshot?.discard()
     }
 
     private fun handOverToCapture() {
-        hostDrawing = HostDrawing.LiveUntilCaptured
-        snapshot?.capture(radius.snapshotSigma)
+        stage = Stage.LiveUntilCaptured
+        recapture()
     }
 
     private fun drawHostCaptured() {
-        hostDrawing = HostDrawing.Captured
+        stage = Stage.Captured
         liveHost?.discard()
     }
 
     private fun followHostDraws() {
-        hostEvents?.followDraws(isLive && snapshot != null && rung == Rung.Snapshot)
+        hostEvents?.followDraws(isLive && stage.isOnHost)
     }
 }

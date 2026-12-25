@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Popup
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.timkrest.underlay.snapshot.LiveHost
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -542,7 +543,7 @@ class LiveUnderlayTest {
 
     private fun awaitTheCapture() {
         compose.awaitOrFail({ "the host is not captured, ${backdropState()}" }) {
-            compose.runOnUiThread { controller()?.snapshot != null }
+            compose.runOnUiThread { controller()?.image.let { it != null && it !is LiveHost } }
         }
     }
 
@@ -559,9 +560,7 @@ class LiveUnderlayTest {
         return "backdrop is $drawn, drawn live ${drawsTheHostLive()}, reported $reported"
     }
 
-    private fun drawsTheHostLive(): Boolean = compose.runOnUiThread {
-        controller()?.let { it.source == UnderlaySource.Snapshot && it.snapshot == null } == true
-    }
+    private fun drawsTheHostLive(): Boolean = compose.runOnUiThread { controller()?.image is LiveHost }
 
     private fun controller(): UnderlayController? = (overlay.background as? UnderlayDrawable)?.controller
 

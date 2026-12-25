@@ -3,6 +3,7 @@
 package com.timkrest.underlay.backdrop
 
 import com.timkrest.underlay.UnderlaySource
+import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshot
 import com.timkrest.underlay.snapshot.HostSnapshotFactory
 import com.timkrest.underlay.testing.FakeHostCapture
@@ -17,8 +18,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -256,7 +258,7 @@ class UnderlayBackdropTest {
         start(isLive = true)
 
         assertEquals(UnderlaySource.Snapshot, source)
-        assertNotNull(liveHostToDraw)
+        assertSame(liveHost, image)
         assertTrue(host.requests.isEmpty(), "the live host was captured first")
     }
 
@@ -299,7 +301,7 @@ class UnderlayBackdropTest {
     fun `a still underlay captures the host`() = withLiveHost {
         start(isLive = false)
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         assertEquals(UnderlaySource.Pending, source)
         assertEquals(1, host.requests.size)
     }
@@ -312,7 +314,7 @@ class UnderlayBackdropTest {
 
         events.draw()
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         assertEquals(2, host.requests.size)
         assertEquals(0, liveHostDraws)
     }
@@ -326,7 +328,7 @@ class UnderlayBackdropTest {
         host.landNext()
         events.draw()
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         assertEquals(2, host.requests.size)
     }
 
@@ -336,12 +338,12 @@ class UnderlayBackdropTest {
 
         setLive(false)
 
-        assertNotNull(liveHostToDraw)
+        assertSame(liveHost, image)
         assertEquals(UnderlaySource.Snapshot, source)
 
         host.landNext()
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         assertEquals(UnderlaySource.Snapshot, source)
     }
 
@@ -352,8 +354,7 @@ class UnderlayBackdropTest {
 
         setLive(true)
 
-        assertNull(image)
-        assertNotNull(liveHostToDraw)
+        assertSame(liveHost, image)
         assertEquals(UnderlaySource.Snapshot, source)
     }
 
@@ -364,7 +365,7 @@ class UnderlayBackdropTest {
         liveHost.isDrawable = false
         recheckLiveHost()
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         host.fail()
         assertEquals(UnderlaySource.Fallback, source)
     }
@@ -375,7 +376,7 @@ class UnderlayBackdropTest {
 
         startOver()
 
-        assertNotNull(liveHostToDraw)
+        assertSame(liveHost, image)
         assertEquals(UnderlaySource.Snapshot, source)
         assertTrue(host.requests.isEmpty(), "starting over captured the live host")
     }
@@ -387,7 +388,7 @@ class UnderlayBackdropTest {
 
         startOver()
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         assertEquals(UnderlaySource.Pending, source)
         assertEquals(1, liveHost.discards)
     }
@@ -399,7 +400,7 @@ class UnderlayBackdropTest {
 
         host.fail()
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         assertEquals(UnderlaySource.Fallback, source)
     }
 
@@ -439,7 +440,7 @@ class UnderlayBackdropTest {
     fun `the system blur takes over from the live host`() = withLiveHost(isSystemBlurOn = true) {
         start(isLive = true)
 
-        assertNull(liveHostToDraw)
+        assertNotSame<HostImage?>(liveHost, image)
         assertEquals(UnderlaySource.SystemBlur, source)
     }
 
@@ -450,7 +451,7 @@ class UnderlayBackdropTest {
 
         setRadius(BlurRadius.ofPx(40f))
 
-        assertEquals(BlurRadius.ofPx(40f), radius)
+        assertEquals(BlurRadius.ofPx(40f).snapshotSigma, liveHost.sigma)
         assertEquals(reported + 1, changes)
         assertTrue(blur.sigmas.isEmpty(), "the live host was blurred on the CPU side")
     }

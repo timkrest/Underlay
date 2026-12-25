@@ -65,7 +65,6 @@ class UnderlayWindowsTest {
     @Composable
     private fun underlayWindows(): UnderlayWindows = UnderlayWindows.resolve(
         view = LocalView.current,
-        activity = LocalContext.current.findActivity(),
         windowManager = LocalContext.current.getSystemService<WindowManager>(),
         ownWindow = null,
     )
