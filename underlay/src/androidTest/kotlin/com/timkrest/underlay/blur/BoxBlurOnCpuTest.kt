@@ -18,17 +18,17 @@ class BoxBlurOnCpuTest {
     private val capture = halves()
 
     @Test
-    fun theSameBoxRadiusIsCached() {
+    fun theSameSigmaIsCached() {
         val blurred = blurOf(capture, SIGMA)
 
-        assertSame(blurred, blurOf(capture, SIGMA + SAME_RADIUS_NUDGE))
+        assertSame(blurred, blurOf(capture, SIGMA))
     }
 
     @Test
-    fun anotherRadiusOrCaptureIsBlurredAgain() {
+    fun anotherSigmaOrCaptureIsBlurredAgain() {
         val blurred = blurOf(capture, SIGMA)
 
-        assertNotSame(blurred, blurOf(capture, WEAKER_SIGMA))
+        assertNotSame(blurred, blurOf(capture, SIGMA + NUDGE))
         assertNotSame(blurred, blurOf(halves(), SIGMA))
     }
 
@@ -45,7 +45,6 @@ class BoxBlurOnCpuTest {
 
     private companion object {
         const val SIGMA = 8f
-        const val SAME_RADIUS_NUDGE = 0.05f
-        const val WEAKER_SIGMA = 2f
+        const val NUDGE = 0.01f
     }
 }

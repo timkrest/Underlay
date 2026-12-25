@@ -2,84 +2,127 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.blur
 
-import androidx.core.graphics.alpha
-import androidx.core.graphics.blue
-import androidx.core.graphics.green
-import androidx.core.graphics.red
-import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.pow
+import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
-private const val BLUR_PASSES = 3
-private const val BOX_VARIANCE_DIVISOR = 12f
+internal const val STRONGEST_SIGMA = 64f
 
-internal fun boxBlurRadiusForSigma(sigma: Float): Int {
-    if (sigma <= 0f) return 0
+internal const val HALVING_FROM_SIGMA = 4f
 
-    val window = sqrt(BOX_VARIANCE_DIVISOR * sigma * sigma / BLUR_PASSES + 1f)
-    val narrower = floor((window - 1f) / 2f).toInt().coerceAtLeast(0)
-    val wider = narrower + 1
+private const val BOXES_IN_A_ROW = 3
+private const val VARIANCE_ADDED_BY_HALVING = 0.75f
 
-    return if (abs(sigmaOfRadius(narrower) - sigma) <= abs(sigmaOfRadius(wider) - sigma)) narrower else wider
-}
-
-private fun sigmaOfRadius(radius: Int): Float {
-    val window = 2f * radius + 1f
-    return sqrt((window * window - 1f) * BLUR_PASSES / BOX_VARIANCE_DIVISOR)
-}
+internal fun sigmaOnHalvedPixels(sigma: Float): Float = sqrt(sigma * sigma - VARIANCE_ADDED_BY_HALVING) / 2
 
 internal fun blurPixels(
     pixels: IntArray,
     width: Int,
     height: Int,
-    radius: Int,
+    sigma: Float,
     scratch: IntArray = IntArray(pixels.size),
-    beforeEachPass: () -> Unit = {},
+    betweenAxes: () -> Unit = {},
 ) {
     require(pixels.size == width * height) { "pixels.size=${pixels.size} does not match ${width}x$height" }
     require(scratch.size >= pixels.size) { "scratch.size=${scratch.size} cannot hold ${pixels.size} pixels" }
 
-    val blurRadius = radius.coerceIn(0, maxOf(minOf(width, height) / 2, 0))
-    if (blurRadius == 0) return
-
-    val averageOfSum = averagesOfSums(boxSize = blurRadius * 2 + 1)
-    premultiply(pixels)
-    repeat(BLUR_PASSES) {
-        beforeEachPass()
-        blurRowsIntoColumns(pixels, scratch, width, height, blurRadius, averageOfSum)
-        blurRowsIntoColumns(scratch, pixels, height, width, blurRadius, averageOfSum)
-    }
-    unpremultiply(pixels)
+    val lineBlur = LineBlur(FractionalBox(sigma.coerceIn(0f, STRONGEST_SIGMA)), longestLine = maxOf(width, height))
+    lineBlur.blurRowsIntoColumns(pixels, scratch, width, height)
+    betweenAxes()
+    lineBlur.blurRowsIntoColumns(scratch, pixels, height, width)
 }
 
-private fun averagesOfSums(boxSize: Int): IntArray = IntArray(OPAQUE * boxSize + 1) { sum -> (sum + boxSize / 2) / boxSize }
+internal class FractionalBox(sigma: Float) {
 
-private fun blurRowsIntoColumns(source: IntArray, target: IntArray, width: Int, height: Int, radius: Int, averageOfSum: IntArray) {
-    for (row in 0 until height) {
-        val start = row * width
-        val first = source[start]
-        val last = source[start + width - 1]
+    val radius: Int
+    val innerWeight: Long
+    val edgeWeight: Long
 
-        var alpha = first.alpha * (radius + 1)
-        var red = first.red * (radius + 1)
-        var green = first.green * (radius + 1)
-        var blue = first.blue * (radius + 1)
-        for (column in 1..radius) {
-            val pixel = source[start + column]
-            alpha += pixel.alpha
-            red += pixel.red
-            green += pixel.green
-            blue += pixel.blue
+    val reach: Int get() = radius + 1
+
+    init {
+        val variance = sigma.toDouble().pow(2) / BOXES_IN_A_ROW
+        radius = floor((sqrt(12 * variance + 1) - 1) / 2).toInt()
+
+        val varianceWithoutEdges = radius * (radius + 1) / 3.0
+        val edgesShare = (variance - varianceWithoutEdges) / (reach * reach - varianceWithoutEdges)
+        val innerPixels = 2 * radius + 1
+
+        innerWeight = nearestEven((1 - edgesShare) * WHOLE_WEIGHT / innerPixels).coerceAtMost(evenAtMost(WHOLE_WEIGHT / innerPixels))
+        edgeWeight = (WHOLE_WEIGHT - innerPixels * innerWeight) / 2
+    }
+
+    private fun nearestEven(value: Double): Long = (value / 2).roundToLong() * 2
+
+    private fun evenAtMost(value: Long): Long = value / 2 * 2
+}
+
+private class LineBlur(private val box: FractionalBox, longestLine: Int) {
+
+    private val padding = BOXES_IN_A_ROW * box.reach
+    private val firstAndThird = PaddedLine(longestLine + 2 * padding)
+    private val secondAndFourth = PaddedLine(longestLine + 2 * padding)
+
+    fun blurRowsIntoColumns(source: IntArray, target: IntArray, width: Int, height: Int) {
+        for (row in 0 until height) {
+            load(source, start = row * width, width)
+            firstAndThird.blur(width)
+            secondAndFourth.blur(width)
+            store(target, start = row, step = height, width)
         }
+    }
 
+    private fun load(source: IntArray, start: Int, width: Int) {
+        val firstAndThirdPairs = firstAndThird.pairs
+        val secondAndFourthPairs = secondAndFourth.pairs
         for (column in 0 until width) {
-            target[column * height + row] = argb(averageOfSum[alpha], averageOfSum[red], averageOfSum[green], averageOfSum[blue])
-            val entering = if (column + radius + 1 < width) source[start + column + radius + 1] else last
-            val leaving = if (column >= radius) source[start + column - radius] else first
-            alpha += entering.alpha - leaving.alpha
-            red += entering.red - leaving.red
-            green += entering.green - leaving.green
-            blue += entering.blue - leaving.blue
+            val pixel = source[start + column]
+            firstAndThirdPairs[padding + column] = firstAndThirdChannels(pixel)
+            secondAndFourthPairs[padding + column] = secondAndFourthChannels(pixel)
+        }
+    }
+
+    private fun store(target: IntArray, start: Int, step: Int, width: Int) {
+        val firstAndThirdPairs = firstAndThird.pairs
+        val secondAndFourthPairs = secondAndFourth.pairs
+        for (column in 0 until width) {
+            target[start + column * step] = pixelOf(firstAndThirdPairs[padding + column], secondAndFourthPairs[padding + column])
+        }
+    }
+
+    private inner class PaddedLine(size: Int) {
+
+        var pairs = LongArray(size)
+            private set
+        private var averaged = LongArray(size)
+
+        fun blur(width: Int) {
+            val end = padding + width
+            pairs.fill(pairs[padding], 0, padding)
+            pairs.fill(pairs[end - 1], end, end + padding)
+
+            for (paddingStillNeeded in padding - box.reach downTo 0 step box.reach) {
+                average(pairs, averaged, from = padding - paddingStillNeeded, until = end + paddingStillNeeded)
+                averaged = pairs.also { pairs = averaged }
+            }
+        }
+    }
+
+    private fun average(source: LongArray, target: LongArray, from: Int, until: Int) {
+        val radius = box.radius
+        val innerWeight = box.innerWeight
+        val edgeWeight = box.edgeWeight
+
+        var inner = 0L
+        for (index in from - radius..from + radius) inner += source[index]
+        var before = source[from - radius - 1]
+
+        for (index in from until until) {
+            val after = source[index + radius + 1]
+            target[index] = weightedAverage(inner, innerWeight, before + after, edgeWeight)
+            before = source[index - radius]
+            inner += after - before
         }
     }
 }

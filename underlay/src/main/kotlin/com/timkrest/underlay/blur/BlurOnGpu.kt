@@ -11,7 +11,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.IntOffset
-import com.timkrest.underlay.snapshot.BitmapImage
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.SnapshotBlur
 import com.timkrest.underlay.snapshot.paintUntouchedByForceDark
@@ -39,9 +38,7 @@ internal class BlurOnGpu : SnapshotBlur {
 
     private inner class BlurredWhenDrawn(private val capture: Bitmap, private val sigma: Float) : HostImage {
 
-        private val onSoftwareCanvas by lazy(LazyThreadSafetyMode.NONE) {
-            BitmapImage(capture.boxBlurred(boxBlurRadiusForSigma(sigma)))
-        }
+        private val onSoftwareCanvas by lazy(LazyThreadSafetyMode.NONE) { capture.blurredImage(sigma) }
 
         override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) {
             if (!canvas.isHardwareAccelerated) return onSoftwareCanvas.draw(canvas, area, originInHost, colorFilter, alpha)

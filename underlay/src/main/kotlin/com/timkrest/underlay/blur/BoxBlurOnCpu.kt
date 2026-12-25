@@ -7,27 +7,32 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
 import com.timkrest.underlay.snapshot.BitmapImage
+import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.SnapshotBlur
+import com.timkrest.underlay.snapshot.averagedInPairs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.nio.IntBuffer
 
 internal class BoxBlurOnCpu : SnapshotBlur {
 
     private val buffersInUse = Mutex()
-    private var buffers = PixelBuffers(size = 0)
+    private val buffers = PixelBuffers()
     private var lastResult: Blurred? = null
 
     override suspend fun blur(capture: ImageBitmap, sigma: Float): HostImage {
-        val radius = boxBlurRadiusForSigma(sigma)
-        lastResult?.takeIf { it.capture === capture && it.radius == radius }?.let { return it.image }
+        lastResult?.takeIf { it.capture === capture && it.sigma == sigma }?.let { return it.image }
 
-        val sharp = capture.asAndroidBitmap()
-        val image = BitmapImage(if (radius == 0) sharp else blurred(sharp, radius))
-        lastResult = Blurred(capture, radius, image)
+        val image = buffersInUse.withLock {
+            withContext(Dispatchers.Default) {
+                capture.asAndroidBitmap().blurredImage(sigma, buffers, throwIfCancelled = { ensureActive() })
+            }
+        }
+        lastResult = Blurred(capture, sigma, image)
 
         return image
     }
@@ -36,34 +41,42 @@ internal class BoxBlurOnCpu : SnapshotBlur {
         lastResult = null
     }
 
-    private suspend fun blurred(capture: Bitmap, radius: Int): Bitmap = buffersInUse.withLock {
-        withContext(Dispatchers.Default) {
-            capture.boxBlurred(radius, buffersFor(capture), throwIfCancelled = { ensureActive() })
-        }
-    }
-
-    private fun buffersFor(capture: Bitmap): PixelBuffers {
-        val size = capture.width * capture.height
-        if (buffers.pixels.size != size) buffers = PixelBuffers(size)
-        return buffers
-    }
-
-    private class Blurred(val capture: ImageBitmap, val radius: Int, val image: HostImage)
+    private class Blurred(val capture: ImageBitmap, val sigma: Float, val image: HostImage)
 }
 
-internal class PixelBuffers(size: Int) {
-    val pixels = IntArray(size)
-    val scratch = IntArray(size)
+internal class PixelBuffers {
+
+    var pixels = IntArray(0)
+        private set
+    var scratch = IntArray(0)
+        private set
+
+    fun resize(size: Int) {
+        if (pixels.size == size) return
+
+        pixels = IntArray(size)
+        scratch = IntArray(size)
+    }
 }
 
-internal fun Bitmap.boxBlurred(
-    radius: Int,
-    buffers: PixelBuffers = PixelBuffers(width * height),
-    throwIfCancelled: () -> Unit = {},
-): Bitmap {
-    getPixels(buffers.pixels, 0, width, 0, 0, width, height)
-    blurPixels(buffers.pixels, width, height, radius, buffers.scratch, beforeEachPass = throwIfCancelled)
+internal fun Bitmap.blurredImage(sigma: Float, buffers: PixelBuffers = PixelBuffers(), throwIfCancelled: () -> Unit = {}): HostImage {
+    if (sigma <= 0f) return BitmapImage(this)
+    if (sigma < HALVING_FROM_SIGMA) return BitmapImage(boxBlurred(sigma, buffers, throwIfCancelled))
+
+    val halved = averagedInPairs(width = (width + 1) / 2, height = (height + 1) / 2)
     throwIfCancelled()
 
-    return createBitmap(width, height).also { it.setPixels(buffers.pixels, 0, width, 0, 0, width, height) }
+    return BitmapImage(
+        halved.boxBlurred(sigmaOnHalvedPixels(sigma), buffers, throwIfCancelled),
+        hostPixelsPerPixel = 2 * CaptureScale.DOWNSCALE,
+    )
+}
+
+private fun Bitmap.boxBlurred(sigma: Float, buffers: PixelBuffers, throwIfCancelled: () -> Unit): Bitmap {
+    buffers.resize(width * height)
+    copyPixelsToBuffer(IntBuffer.wrap(buffers.pixels))
+    blurPixels(buffers.pixels, width, height, sigma, buffers.scratch, betweenAxes = throwIfCancelled)
+    throwIfCancelled()
+
+    return createBitmap(width, height).also { it.copyPixelsFromBuffer(IntBuffer.wrap(buffers.pixels)) }
 }

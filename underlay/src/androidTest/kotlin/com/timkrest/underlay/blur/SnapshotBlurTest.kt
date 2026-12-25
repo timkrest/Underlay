@@ -36,6 +36,44 @@ class SnapshotBlurTest {
     }
 
     @Test
+    fun theWeakestRadiusAlreadySoftensTheSeamOnTheCpu() {
+        val capture = halves()
+        val sharp = BoxBlurOnCpu().imageOf(capture, sigma = 0f).onSoftwareCanvas().pixelAt(AROUND_THE_SEAM_PX, CENTER_PX)
+        val soft = BoxBlurOnCpu().imageOf(capture, WEAKEST_SIGMA).onSoftwareCanvas().pixelAt(AROUND_THE_SEAM_PX, CENTER_PX)
+
+        assertTrue(soft.red - sharp.red > NOTICEABLE, "the seam stayed sharp: $sharp, then $soft")
+    }
+
+    @Test
+    fun aStrongBlurOnTheCpuStaysCentredOnTheSeam() {
+        val blurred = BoxBlurOnCpu().imageOf(halves(), SIGMA).onSoftwareCanvas()
+
+        for (distance in 1..CaptureScale.hostPixels(16)) {
+            val before = blurred.pixelAt(SEAM_PX - distance, CENTER_PX)
+            val after = blurred.pixelAt(SEAM_PX + distance - 1, CENTER_PX)
+            assertEquals(before.red, after.blue, absoluteTolerance = 0.02f, "$distance px from the seam")
+        }
+    }
+
+    @Test
+    fun aStrongBlurOnTheCpuCoversAnOddCaptureToItsEdge() {
+        val blurred = BoxBlurOnCpu().imageOf(halves(CAPTURE_PX - 1), SIGMA).onSoftwareCanvas()
+        val lastPx = CaptureScale.hostPixels(CAPTURE_PX - 1) - 1
+
+        assertEquals(Color.Blue, blurred.pixelAt(lastPx, lastPx))
+    }
+
+    @Test
+    fun aTranslucentCaptureKeepsItsColorOnTheCpu() {
+        val capture = createBitmap(CAPTURE_PX, CAPTURE_PX).apply { eraseColor(argb(10, 100, 0, 200)) }.asImageBitmap()
+        val sharp = BoxBlurOnCpu().imageOf(capture, sigma = 0f).onSoftwareCanvas().pixelAt(CENTER_PX, CENTER_PX)
+
+        for (sigma in listOf(WEAKEST_SIGMA, WEAKER_SIGMA, SIGMA)) {
+            assertEquals(sharp, BoxBlurOnCpu().imageOf(capture, sigma).onSoftwareCanvas().pixelAt(CENTER_PX, CENTER_PX))
+        }
+    }
+
+    @Test
     fun theGpuBlendsTheSeamBetweenTwoHalves() {
         val seam = blurOnGpu().imageOf(halves(), SIGMA).onHardwareCanvas().pixelAt(SEAM_PX, CENTER_PX)
 
@@ -129,11 +167,13 @@ class SnapshotBlurTest {
     private companion object {
         const val SIGMA = 8f
         const val WEAKER_SIGMA = 2f
+        const val WEAKEST_SIGMA = 0.56f
         const val CAPTURE_PX = 64
         const val NOTICEABLE = 0.1f
         val VIEW_PX = CaptureScale.hostPixels(CAPTURE_PX)
         val CENTER_PX = VIEW_PX / 2
         val SEAM_PX = VIEW_PX / 2
+        val AROUND_THE_SEAM_PX = SEAM_PX + 2
         val BESIDE_THE_SEAM_PX = SEAM_PX + CaptureScale.hostPixels(3)
         val MIXED = 0.15f..0.85f
     }
