@@ -187,7 +187,10 @@ implementation("com.timkrest:underlay:0.9.0")
 ```kotlin
 Dialog(
     onDismissRequest = ::dismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    properties = DialogProperties(
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false,
+    ),
 ) {
     Box(
         modifier = Modifier

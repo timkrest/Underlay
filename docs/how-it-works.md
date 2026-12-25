@@ -42,8 +42,9 @@ thread that calls it until the copy is done, and still it is called on the main 
 thread releases the window's surface, and a surface released in the middle of a request kills the
 process in native code on Android 9. The copy is blurred with `RenderEffect` on API 31+ and with a
 triple box blur on `Dispatchers.Default` below. Until the snapshot is ready only the tint is drawn;
-the first snapshot fades in over 200 ms. A failed recapture keeps the old snapshot unless the host
-has resized.
+the first snapshot fades in over 200 ms. With `progress` the snapshot turns opaque once the radius
+reaches 8 px: a weaker blur would show that the copy is a quarter of the size. A failed recapture
+keeps the old snapshot unless the host has resized.
 
 The snapshot is drawn in the coordinates of the host window: the canvas takes the inverse of every
 move, scale and turn in the plane of the screen between the overlay and the window. A tilt out of
