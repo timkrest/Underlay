@@ -45,13 +45,14 @@ internal class UnderlayNode(private var element: UnderlayElement) :
     private var controller: UnderlayController? = null
     private var configuration: Configuration? = null
     private var refreshes = 0
+    private var progress = UnderlayProgress.Complete
     private var clip: UnderlayClip? = null
     private var clipKey: ClipKey? = null
 
     override val shouldAutoInvalidate: Boolean get() = false
 
     override fun onAttach() {
-        readRecaptureTriggers()
+        followObservedState()
         val view = requireView()
         ownerView = view
         view.addOnAttachStateChangeListener(ownerAttachListener)
@@ -65,13 +66,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         configuration = null
     }
 
-    override fun onObservedReadsChanged() {
-        val previousConfiguration = configuration
-        val previousRefreshes = refreshes
-        readRecaptureTriggers()
-
-        if (configuration != previousConfiguration || refreshes != previousRefreshes) controller?.recapture()
-    }
+    override fun onObservedReadsChanged() = followObservedState()
 
     override fun onDensityChange() {
         controller?.setRadius(blurRadiusInPx())
@@ -87,8 +82,9 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         if (previous.state !== element.state) {
             previous.state?.withdraw(this)
             controller?.source?.let { source -> element.state?.report(this, source) }
-            readRecaptureTriggers()
+            refreshes = element.refreshes
         }
+        if (previous.state !== element.state || previous.progress !== element.progress) followObservedState()
         if (!element.paintsLike(previous)) invalidateDraw()
     }
 
@@ -99,10 +95,8 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             drawContext.canvas.nativeCanvas,
             bounds,
             controller,
-            element.tint.toArgb(),
-            element.fallback.toArgb(),
+            UnderlayLook(element.tint.toArgb(), element.fallback.toArgb(), element.noise, progress),
             clip?.path,
-            element.noise,
         )
         drawContent()
     }
@@ -120,7 +114,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             onRedraw = ::redraw,
         )
         this.controller = controller
-        controller.start(blurRadiusInPx(), element.liveSnapshot)
+        controller.start(blurRadiusInPx(), element.liveSnapshot, progress)
     }
 
     private fun unbind() {
@@ -140,11 +134,17 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
     private data class ClipKey(val shape: Shape, val size: IntSize, val density: Density, val layoutDirection: LayoutDirection)
 
-    private fun readRecaptureTriggers() {
+    private fun followObservedState() {
+        val previousConfiguration = configuration
+        val previousRefreshes = refreshes
         observeReads {
             configuration = currentValueOf(LocalConfiguration)
-            refreshes = element.state?.refreshes ?: 0
+            refreshes = element.refreshes
+            progress = element.progress?.let { UnderlayProgress.of(it()) } ?: UnderlayProgress.Complete
         }
+
+        controller?.setProgress(progress)
+        if (configuration != previousConfiguration || refreshes != previousRefreshes) controller?.recapture()
     }
 
     private fun blurRadiusInPx(): BlurRadius = BlurRadius.ofPx(with(requireDensity()) { element.blurRadius.toPx() })

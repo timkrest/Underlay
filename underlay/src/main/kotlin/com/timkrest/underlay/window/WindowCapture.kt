@@ -34,7 +34,7 @@ internal class WindowCapture(private val window: Window, private val isAllowed: 
 
     override val access: HostAccess
         get() = when {
-            !isAllowed() -> HostAccess.Secure
+            !isAllowed() -> HostAccess.Forbidden
             !window.decorView.isDrawable() -> HostAccess.Hidden
             else -> HostAccess.Open
         }
@@ -45,7 +45,7 @@ internal class WindowCapture(private val window: Window, private val isAllowed: 
             if (access != HostAccess.Open) return CaptureResult.HostClosed
 
             val captured = window.captureDownscaled()
-            if (captured != null && access != HostAccess.Secure) return CaptureResult.Captured(captured.asImageBitmap())
+            if (captured != null && access != HostAccess.Forbidden) return CaptureResult.Captured(captured.asImageBitmap())
             if (access != HostAccess.Open) return CaptureResult.HostClosed
         }
 

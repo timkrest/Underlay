@@ -1,6 +1,6 @@
 public final class com/timkrest/underlay/UnderlayKt {
-	public static final fun blurredUnderlay-Wdrqv20 (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
-	public static synthetic fun blurredUnderlay-Wdrqv20$default (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+	public static final fun blurredUnderlay-PZaWofM (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun blurredUnderlay-PZaWofM$default (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/timkrest/underlay/UnderlaySource : java/lang/Enum {
@@ -32,6 +32,7 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun getLiveSnapshot ()Z
 	public final fun getNoise ()F
 	public final fun getOverlayWindow ()Landroid/view/Window;
+	public final fun getProgress ()F
 	public final fun getSource ()Lcom/timkrest/underlay/UnderlaySource;
 	public final fun getTint ()I
 	public final fun refresh ()V
@@ -42,6 +43,7 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun setLiveSnapshot (Z)V
 	public final fun setNoise (F)V
 	public final fun setOverlayWindow (Landroid/view/Window;)V
+	public final fun setProgress (F)V
 	public final fun setTint (I)V
 }
 

@@ -51,7 +51,7 @@ public class ViewUnderlay internal constructor(
     private class Binding(val scope: CoroutineScope, val controller: UnderlayController)
 
     private val previousBackground = view.background
-    private val drawable = UnderlayDrawable(previousBackground, tint, fallback)
+    private val drawable = UnderlayDrawable(previousBackground, UnderlayLook(tint, fallback))
     private var binding: Binding? = null
         set(value) {
             field = value
@@ -78,16 +78,16 @@ public class ViewUnderlay internal constructor(
 
     @get:ColorInt
     public var tint: Int
-        get() = drawable.tintColor
+        get() = drawable.look.tint
         set(@ColorInt value) {
-            drawable.tintColor = value
+            drawable.look = drawable.look.copy(tint = value)
         }
 
     @get:ColorInt
     public var fallback: Int
-        get() = drawable.fallbackColor
+        get() = drawable.look.fallback
         set(@ColorInt value) {
-            drawable.fallbackColor = value
+            drawable.look = drawable.look.copy(fallback = value)
         }
 
     public var liveSnapshot: Boolean = liveSnapshot
@@ -106,9 +106,17 @@ public class ViewUnderlay internal constructor(
         }
 
     public var noise: Float
-        get() = drawable.noise
+        get() = drawable.look.noise
         set(value) {
-            drawable.noise = requireNoise(value)
+            drawable.look = drawable.look.copy(noise = requireNoise(value))
+        }
+
+    public var progress: Float
+        get() = drawable.look.progress.fraction
+        set(value) {
+            val progress = UnderlayProgress.of(value)
+            drawable.look = drawable.look.copy(progress = progress)
+            binding?.controller?.setProgress(progress)
         }
 
     public var overlayWindow: Window? = null
@@ -155,7 +163,7 @@ public class ViewUnderlay internal constructor(
         )
         binding = Binding(scope, controller)
         view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
-        controller.start(BlurRadius.ofPx(blurRadius), liveSnapshot)
+        controller.start(BlurRadius.ofPx(blurRadius), liveSnapshot, drawable.look.progress)
     }
 
     private fun rebind() {

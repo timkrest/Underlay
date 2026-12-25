@@ -132,22 +132,34 @@ The blur itself depends on the API level:
   API 31 the system blur needs, and this is the path that picks up the devices where the system
   refused: battery saver switches off cross-window blur, but it leaves a `RenderEffect` inside your
   own window alone.
-- Below that it's three box passes on `Dispatchers.Default`. Three of them are a good enough
-  approximation of a Gaussian, and each pass is a sliding window, so the cost is O(1) per pixel
+- Below that it's three box blurs in a row on `Dispatchers.Default`. Three of them are a good enough
+  approximation of a Gaussian, and each one is a sliding window, so the cost is O(1) per pixel
   whatever the radius.
 
-`blurRadius` is the radius `blurBehindRadius` and `RenderEffect.createBlurEffect` take. Both turn it
-into a Gaussian sigma the same way, `sigma = 0.57735·radius + 0.5`, so Underlay does too: the
-snapshot is blurred with that sigma scaled down to the ×4 capture, and on the CPU it becomes the box
-radius whose three passes come closest:
+The downscale has a trap of its own. Ask `PixelCopy` for a quarter-size bitmap and it samples
+bilinearly, so it reads four pixels out of every sixteen: a thin line comes out at double strength or
+not at all depending on where it falls, and text shimmers while the list scrolls. Copying at half the
+size and averaging pairs of pixels once more fixes that, because at exactly 2:1 the bilinear sample
+is the average.
+
+`blurRadius` is the radius `RenderEffect.createBlurEffect` takes, and it becomes a Gaussian sigma the
+same way, `sigma = 0.57735·radius + 0.5`, scaled down to the ×4 capture. On the CPU three boxes of
+radius `r` give
 
 ```
-boxRadius = (sqrt(4·sigma² + 1) − 1) / 2
+sigma = sqrt(r·(r + 1))
 ```
 
-rounded to whichever neighbor is closer. All three paths blur the same mockup equally hard.
+and a whole `r` hits only a few sigmas: below about 4 px there would be no blur at all, and a radius
+slider would move in steps. So each box also takes a fraction of one more pixel on either side, which
+makes sigma continuous for the price of two multiplications.
 
-The box passes average premultiplied channels. If you average the unpremultiplied ones, a
+`blurBehindRadius` takes the same number but not the same filter. SurfaceFlinger has its own, and on
+stock Android it comes out weaker: on the emulators it was about three quarters of that sigma on
+Android 14 and 0.7 to 0.95 on Android 17. You can see it when battery saver moves an open overlay from the system
+blur to the snapshot.
+
+The boxes average premultiplied channels. If you average the unpremultiplied ones, a
 transparent neighbor drags its color into the result and you get a colored fringe along the edge
 of a translucent window.
 

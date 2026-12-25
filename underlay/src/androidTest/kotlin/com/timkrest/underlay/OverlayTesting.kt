@@ -109,33 +109,62 @@ internal fun isCrossWindowBlurEnabled(): Boolean {
 
 class SystemBlurRule : ExternalResource() {
 
-    private var original: String? = null
+    private val batterySaver = GlobalSetting("battery_saver_constants")
+    private val reducedEffects = GlobalSetting("disable_window_blurs")
+    private var isSavingBattery = false
 
     override fun after() {
-        val original = original ?: return
-        this.original = null
-        shell(if (original == UNSET) "settings delete global $SETTING" else "settings put global $SETTING $original")
+        reducedEffects.restore()
+        if (isSavingBattery) stopSavingBattery()
     }
 
     fun switchOff() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (!isCrossWindowBlurEnabled()) return
 
-        if (original == null) original = shell("settings get global $SETTING").trim().ifEmpty { UNSET }
-        shell("settings put global $SETTING 1")
-        awaitSetting { !isCrossWindowBlurEnabled() }
+        batterySaver.set("enable_night_mode=false")
+        isSavingBattery = true
+        shell("cmd battery unplug")
+        untilCrossWindowBlurIs(isEnabled = false) { shell("cmd power set-mode 1") }
     }
 
-    private fun awaitSetting(condition: () -> Boolean) {
+    fun reduceEffects() = reducedEffects.set("1")
+
+    fun allowEffects() = reducedEffects.set("0")
+
+    private fun stopSavingBattery() {
+        isSavingBattery = false
+        untilCrossWindowBlurIs(isEnabled = true) { shell("cmd power set-mode 0") }
+        shell("cmd battery reset")
+        batterySaver.restore()
+    }
+
+    private fun untilCrossWindowBlurIs(isEnabled: Boolean, askTheSystem: () -> Unit) {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
-        while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "the system never applied $SETTING" }
+        while (isCrossWindowBlurEnabled() != isEnabled) {
+            check(SystemClock.uptimeMillis() < deadline) { "cross-window blur never became enabled=$isEnabled" }
+            askTheSystem()
             SystemClock.sleep(POLL_MILLIS)
         }
     }
 }
 
+private class GlobalSetting(private val name: String) {
+
+    private var original: String? = null
+
+    fun set(value: String) {
+        if (original == null) original = shell("settings get global $name").trim().ifEmpty { UNSET }
+        shell("settings put global $name $value")
+    }
+
+    fun restore() {
+        val original = original ?: return
+        this.original = null
+        shell(if (original == UNSET) "settings delete global $name" else "settings put global $name $original")
+    }
+}
+
 private const val POLL_MILLIS = 50L
-private const val SETTING = "disable_window_blurs"
 private const val UNSET = "null"
 
 private fun shell(command: String): String {

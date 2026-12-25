@@ -6,12 +6,18 @@ import com.timkrest.underlay.blur.sigmaForPlatformRadius
 import com.timkrest.underlay.snapshot.CaptureScale
 import kotlin.math.roundToInt
 
+private const val RADIUS_HIDING_THE_DOWNSCALE_PX = 8f
+
 @JvmInline
 internal value class BlurRadius private constructor(private val px: Float) {
 
     val windowPx: Int get() = px.roundToInt()
 
     val snapshotSigma: Float get() = CaptureScale.snapshotSigma(sigmaForPlatformRadius(px))
+
+    val timesHidingTheDownscale: Float get() = px / RADIUS_HIDING_THE_DOWNSCALE_PX
+
+    operator fun times(fraction: Float): BlurRadius = ofPx(px * fraction)
 
     companion object {
 

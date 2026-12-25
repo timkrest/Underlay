@@ -17,8 +17,10 @@ public fun Modifier.blurredUnderlay(
     state: UnderlayState? = null,
     shape: Shape? = null,
     noise: Float = 0f,
+    progress: (() -> Float)? = null,
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
-): Modifier = this then UnderlayElement(blurRadius, tint, fallback, liveSnapshot, state, shape, requireNoise(noise), onSourceChange)
+): Modifier = this then
+    UnderlayElement(blurRadius, tint, fallback, liveSnapshot, state, shape, requireNoise(noise), progress, onSourceChange)
 
 internal data class UnderlayElement(
     val blurRadius: Dp,
@@ -28,8 +30,11 @@ internal data class UnderlayElement(
     val state: UnderlayState?,
     val shape: Shape?,
     val noise: Float,
+    val progress: (() -> Float)?,
     val onSourceChange: ((UnderlaySource) -> Unit)?,
 ) : ModifierNodeElement<UnderlayNode>() {
+
+    val refreshes: Int get() = state?.refreshes ?: 0
 
     override fun create(): UnderlayNode = UnderlayNode(this)
 
@@ -47,5 +52,6 @@ internal data class UnderlayElement(
         properties["state"] = state
         properties["shape"] = shape
         properties["noise"] = noise
+        properties["progress"] = progress
     }
 }

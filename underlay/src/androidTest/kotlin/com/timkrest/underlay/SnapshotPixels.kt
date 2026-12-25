@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import android.graphics.Bitmap
+import android.view.View
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -49,6 +50,13 @@ internal fun Color.tinted(tint: Color): Color = Color(
 
 internal fun Modifier.reportCenterOnScreen(onCenter: (Offset) -> Unit): Modifier = onGloballyPositioned { coordinates ->
     onCenter(coordinates.localToScreen(Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)))
+}
+
+internal fun View.centerOnScreen(): Offset {
+    val location = IntArray(2)
+    getLocationOnScreen(location)
+
+    return Offset(location[0] + width / 2f, location[1] + height / 2f)
 }
 
 internal fun halves(size: Int = 64): ImageBitmap {

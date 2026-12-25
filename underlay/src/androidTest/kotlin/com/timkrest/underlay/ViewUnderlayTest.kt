@@ -179,6 +179,7 @@ class ViewUnderlayTest {
 
     @Test
     fun aDialogShownInTheBackgroundHasItsBackdropOnReturn() {
+        assumeTrue("Android 9 leaves a dialog shown in the background 0 px large", Build.VERSION.SDK_INT != Build.VERSION_CODES.P)
         systemBlur.switchOff()
         lateinit var content: View
         showHost()

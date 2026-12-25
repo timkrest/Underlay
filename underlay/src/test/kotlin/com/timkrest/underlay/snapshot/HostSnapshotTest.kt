@@ -291,7 +291,7 @@ class HostSnapshotTest {
 
     @Test
     fun `a secure host falls back at once and is captured once it opens`() = withSnapshot { snapshot ->
-        host.access = HostAccess.Secure
+        host.access = HostAccess.Forbidden
         snapshot.capture(SIGMA)
         repeat(3) { snapshot.recheckHost() }
         assertEquals(listOf(UnderlaySource.Fallback), reports, "a still secure host kept reporting")
@@ -310,7 +310,7 @@ class HostSnapshotTest {
         snapshot.capture(SIGMA)
         host.landNext()
 
-        host.access = HostAccess.Secure
+        host.access = HostAccess.Forbidden
         snapshot.recheckHost()
         snapshot.reblur(OTHER_SIGMA)
 
@@ -324,7 +324,7 @@ class HostSnapshotTest {
         snapshot.capture(SIGMA)
         host.landNext()
 
-        host.access = HostAccess.Secure
+        host.access = HostAccess.Forbidden
         snapshot.capture(SIGMA)
 
         assertNull(snapshot.image)
@@ -334,14 +334,14 @@ class HostSnapshotTest {
     @Test
     fun `a host turning secure during the capture or the blur never shows`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
-        host.closeDuringTheCapture(HostAccess.Secure)
+        host.closeDuringTheCapture(HostAccess.Forbidden)
         assertEquals(UnderlaySource.Fallback, snapshot.source)
 
         host.access = HostAccess.Open
         snapshot.recheckHost()
         blur.isSuspending = true
         host.landNext()
-        host.access = HostAccess.Secure
+        host.access = HostAccess.Forbidden
         blur.finishPending()
 
         assertNull(snapshot.image)

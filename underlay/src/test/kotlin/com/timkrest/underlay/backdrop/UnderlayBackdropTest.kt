@@ -545,7 +545,7 @@ class UnderlayBackdropTest {
     @Test
     fun `releasing from a report ends the reports`() = withBackdrop {
         onReport = { release() }
-        host.access = HostAccess.Secure
+        host.access = HostAccess.Forbidden
 
         start()
 
@@ -562,7 +562,7 @@ class UnderlayBackdropTest {
     }
 
     private fun UnderlayBackdrop.turnSecure() {
-        host.access = HostAccess.Secure
+        host.access = HostAccess.Forbidden
         liveHost.isDrawable = false
         recheckHost()
     }

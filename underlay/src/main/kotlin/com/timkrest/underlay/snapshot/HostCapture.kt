@@ -4,7 +4,7 @@ package com.timkrest.underlay.snapshot
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-internal enum class HostAccess { Open, Hidden, Secure }
+internal enum class HostAccess { Open, Hidden, Forbidden }
 
 internal sealed interface CaptureResult {
 

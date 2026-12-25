@@ -27,17 +27,16 @@ internal class UnderlayPainter {
         canvas: Canvas,
         bounds: Rect,
         controller: UnderlayController?,
-        @ColorInt tint: Int,
-        @ColorInt fallback: Int,
+        look: UnderlayLook,
         clip: Path?,
-        noise: Float,
         alpha: Int = OPAQUE,
     ) {
         val source = controller?.source ?: UnderlaySource.Fallback
+        val fillAlpha = look.progress.alphaOf(alpha)
         if (source == UnderlaySource.Snapshot) controller?.drawSnapshot(canvas, bounds, clip, colorFilter, alpha)
-        if (source == UnderlaySource.Fallback) drawColor(canvas, bounds, clip, fallback, alpha)
-        if (noise > 0f) drawGrain(canvas, bounds, clip, noise, alpha)
-        if (source != UnderlaySource.Fallback) drawColor(canvas, bounds, clip, tint, alpha)
+        if (source == UnderlaySource.Fallback) drawColor(canvas, bounds, clip, look.fallback, fillAlpha)
+        if (look.noise > 0f) drawGrain(canvas, bounds, clip, look.noise, fillAlpha)
+        if (source != UnderlaySource.Fallback) drawColor(canvas, bounds, clip, look.tint, fillAlpha)
     }
 
     private fun drawColor(canvas: Canvas, bounds: Rect, clip: Path?, @ColorInt color: Int, alpha: Int) {

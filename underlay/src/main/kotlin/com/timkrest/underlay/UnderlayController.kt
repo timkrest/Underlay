@@ -28,6 +28,7 @@ import com.timkrest.underlay.window.NextFrame
 import com.timkrest.underlay.window.UnderlayWindows
 import com.timkrest.underlay.window.WindowCapture
 import com.timkrest.underlay.window.crossWindowBlurOrNull
+import com.timkrest.underlay.window.isBlurReduced
 import com.timkrest.underlay.window.liveHostOrNull
 import com.timkrest.underlay.window.topLeftInWindow
 import com.timkrest.underlay.window.topLeftOnScreen
@@ -51,12 +52,12 @@ internal class UnderlayController(
     private val fader = SnapshotFader(onMain, onRedraw)
     private val windowManager = view.context.getSystemService<WindowManager>()
     private val windows = UnderlayWindows.resolve(view, windowManager, ownWindow)
-    private val liveHost = liveHostOrNull(windows.host, view, windows::mayShowHost)
+    private val liveHost = liveHostOrNull(windows.host, view, ::mayBlurHost)
     private val liveRedraw = NextFrame(onRedraw)
     private val backdrop = UnderlayBackdrop(
         systemBlur = crossWindowBlurOrNull(windows.overlay, windowManager),
         snapshot = windows.host?.let { host ->
-            { onChange -> HostSnapshot(WindowCapture(host, windows::mayShowHost), bestSnapshotBlurFor(view), onMain, onChange) }
+            { onChange -> HostSnapshot(WindowCapture(host, ::mayBlurHost), bestSnapshotBlurFor(view), onMain, onChange) }
         },
         liveHost = liveHost,
         hostEvents = windows.host?.let { host ->
@@ -71,15 +72,19 @@ internal class UnderlayController(
         true
     }
     private var redrawnOrigin: IntOffset? = null
+    private var radius = BlurRadius.None
+    private var progress = UnderlayProgress.Complete
 
     var source: UnderlaySource? = null
         private set
 
     val image: HostImage? get() = backdrop.image
 
-    fun start(radius: BlurRadius, isLive: Boolean) {
+    fun start(radius: BlurRadius, isLive: Boolean, progress: UnderlayProgress) {
+        this.radius = radius
+        this.progress = progress
         observedTree.addOnPreDrawListener(beforeDraw)
-        backdrop.start(radius, isLive, blurArea())
+        backdrop.start(progress.radiusOf(radius), isLive, blurArea())
     }
 
     fun release() {
@@ -96,21 +101,35 @@ internal class UnderlayController(
         val origin = originInHost() ?: return
 
         redrawnOrigin = origin
+        val imageAlpha = (fader.alpha * progress.snapshotOpacity(radius) * alpha).roundToInt()
+        if (imageAlpha == 0) return
+
         canvas.withClip(area) {
             if (clip != null) clipPath(clip)
-            image.draw(this, area, origin, colorFilter, (fader.alpha * alpha).roundToInt())
+            image.draw(this, area, origin, colorFilter, imageAlpha)
         }
     }
 
-    fun setRadius(radius: BlurRadius) = backdrop.setRadius(radius)
+    fun setRadius(radius: BlurRadius) {
+        this.radius = radius
+        backdrop.setRadius(progress.radiusOf(radius))
+    }
+
+    fun setProgress(progress: UnderlayProgress) {
+        if (progress == this.progress) return
+
+        this.progress = progress
+        backdrop.setRadius(progress.radiusOf(radius))
+        onRedraw()
+    }
 
     fun setLive(isLive: Boolean) = backdrop.setLive(isLive)
 
     fun recapture() = backdrop.recapture()
 
-    private fun recheckHost() {
-        backdrop.recheckHost()
-    }
+    private fun mayBlurHost(): Boolean = windows.mayShowHost() && !view.context.isBlurReduced()
+
+    private fun recheckHost(): Unit = backdrop.recheckHost()
 
     private fun onBeforeDraw() {
         backdrop.setArea(blurArea())

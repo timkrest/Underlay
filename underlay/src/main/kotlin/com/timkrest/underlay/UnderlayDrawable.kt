@@ -8,14 +8,12 @@ import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import androidx.annotation.ColorInt
 import androidx.compose.ui.unit.IntSize
 import com.timkrest.underlay.blur.OPAQUE
 
 internal class UnderlayDrawable(
     private val previousBackground: Drawable?,
-    @ColorInt tint: Int,
-    @ColorInt fallback: Int,
+    look: UnderlayLook,
 ) : Drawable() {
 
     private val painter = UnderlayPainter()
@@ -27,15 +25,7 @@ internal class UnderlayDrawable(
             invalidateSelf()
         }
 
-    @ColorInt
-    var tintColor: Int = tint
-        set(value) {
-            field = value
-            invalidateSelf()
-        }
-
-    @ColorInt
-    var fallbackColor: Int = fallback
+    var look: UnderlayLook = look
         set(value) {
             field = value
             invalidateSelf()
@@ -45,12 +35,6 @@ internal class UnderlayDrawable(
         set(value) {
             field = value
             clip = null
-            invalidateSelf()
-        }
-
-    var noise: Float = 0f
-        set(value) {
-            field = value
             invalidateSelf()
         }
 
@@ -64,7 +48,7 @@ internal class UnderlayDrawable(
 
     override fun draw(canvas: Canvas) {
         val clip = clipFor(IntSize(bounds.width(), bounds.height()))
-        painter.draw(canvas, bounds, controller, tintColor, fallbackColor, clip?.path, noise, drawableAlpha)
+        painter.draw(canvas, bounds, controller, look, clip?.path, drawableAlpha)
     }
 
     override fun setAlpha(alpha: Int) {

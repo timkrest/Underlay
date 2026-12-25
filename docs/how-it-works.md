@@ -35,8 +35,10 @@ composable still fills the window and that the shape still has one corner radius
 ## The snapshot
 
 The host window is copied at a quarter of its size once the requested frame is drawn: with
-`PixelCopy` on API 26+, with `decorView.draw()` below. The copy is blurred with `RenderEffect` on
-API 31+ and with three box-blur passes on `Dispatchers.Default` below. Until the snapshot is ready
+`PixelCopy` on API 26+, with `decorView.draw()` below. `PixelCopy` reads four pixels out of sixteen
+when it shrinks a window that far, so text would shimmer as it scrolls; it copies at half the size
+instead, and the copy is averaged down to a quarter. The copy is blurred with `RenderEffect` on API
+31+ and with a triple box blur on `Dispatchers.Default` below. Until the snapshot is ready
 only the tint is drawn; the first snapshot fades in over 200 ms. A failed recapture keeps the old
 snapshot unless the host has resized.
 
@@ -65,8 +67,14 @@ tree is checked for such views on every host frame, so one scrolled into a list 
 
 `blurRadius` is the radius `Modifier.blur`, `blurBehindRadius` and `RenderEffect.createBlurEffect`
 take, in window pixels. The snapshot turns it into the platform's Gaussian sigma,
-`0.57735 * radius + 0.5`, scaled to the quarter-size copy, so `SystemBlur` and `Snapshot` blur
-equally hard. The box blur picks the radius whose three passes come closest to that sigma.
+`0.57735 * radius + 0.5`, scaled to the quarter-size copy, so `Snapshot` blurs as hard as
+`Modifier.blur`. The box blur weighs the edges of its boxes, so it hits that sigma instead of the
+nearest whole box, and from a radius of about 27 px it runs on a copy half the size.
+
+`SystemBlur` is the system compositor's own filter and comes out weaker for the same radius: on
+the stock Android 14 emulator it reaches about three quarters of that sigma, on Android 17 between
+0.7 and 0.95 depending on the radius. Vendors may ship yet another filter, so Underlay passes the radius on as it
+is.
 
 ## Scope
 

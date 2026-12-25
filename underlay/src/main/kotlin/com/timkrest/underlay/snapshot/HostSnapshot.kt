@@ -47,7 +47,7 @@ internal class HostSnapshot(
                 replaceWork { captureWhileWanted() }
             }
             HostAccess.Hidden -> isCaptureWanted = true
-            HostAccess.Secure -> conceal()
+            HostAccess.Forbidden -> conceal()
         }
     }
 
@@ -62,7 +62,7 @@ internal class HostSnapshot(
 
     fun recheckHost() {
         when {
-            host.access == HostAccess.Secure -> conceal()
+            host.access == HostAccess.Forbidden -> conceal()
             isCaptureWanted && !isBusy -> capture(sigma)
         }
     }
@@ -121,7 +121,7 @@ internal class HostSnapshot(
             }
             CaptureResult.HostClosed -> {
                 isCaptureWanted = true
-                concealIfSecure()
+                concealIfForbidden()
                 reblurIfOutdated()
             }
         }
@@ -140,7 +140,7 @@ internal class HostSnapshot(
         do {
             val sigma = sigma
             val blurred = blurOrNull(captured, sigma)
-            concealIfSecure()
+            concealIfForbidden()
             if (blurred == null) {
                 fallBack()
             } else {
@@ -156,8 +156,8 @@ internal class HostSnapshot(
         notifyChange()
     }
 
-    private suspend fun concealIfSecure() {
-        if (host.access == HostAccess.Secure) conceal()
+    private suspend fun concealIfForbidden() {
+        if (host.access == HostAccess.Forbidden) conceal()
         currentCoroutineContext().ensureActive()
     }
 
