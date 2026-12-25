@@ -88,8 +88,11 @@ class LiveUnderlayTest {
     }
 
     @After
-    fun closeTheOverlay() {
-        compose.runOnUiThread { dismiss() }
+    fun closeTheOverlayAndStopTheHost() {
+        compose.runOnUiThread {
+            dismiss()
+            compose.activity.setContentView(View(compose.activity))
+        }
     }
 
     @Test
@@ -151,11 +154,103 @@ class LiveUnderlayTest {
         awaitTheLiveHost()
         awaitBackdropOf(HOST)
 
-        whileRedrawingEveryFrame(square) {
+        onEveryFrame(square::invalidate) {
             SystemClock.sleep(SETTLE_MILLIS)
             compose.runOnUiThread { (square.parent as View).setBackgroundColor(Color.Green.toArgb()) }
             awaitBackdropOf(Color.Green)
         }
+    }
+
+    @Test
+    fun aLiveUnderlayOpensOverAHostThatRedrawsFromItsOwnDraw() =
+        assertALiveUnderlayOpensOver { context -> SelfDrivenView(context) { invalidate() } }
+
+    @Test
+    fun aLiveUnderlayOpensOverAHostThatNeverStopsLayingOut() = assertALiveUnderlayOpensOver { context ->
+        SelfDrivenView(context) {
+            invalidate()
+            requestLayout()
+        }
+    }
+
+    @Test
+    fun aLiveUnderlayNeverDrawsAHostViewBeforeItsLayout() {
+        var drawsBeforeLayout = 0
+        val animated = compose.runOnUiThread {
+            SelfDrivenView(compose.activity) { if (isLayoutRequested) drawsBeforeLayout++ }.also(::showHostWith)
+        }
+
+        onEveryFrame({
+            animated.invalidate()
+            animated.requestLayout()
+        }) {
+            SystemClock.sleep(SETTLE_MILLIS)
+            showInPopupWindow()
+            awaitTheLiveHost()
+            awaitBackdropOf(HOST)
+        }
+
+        assertEquals(0, compose.runOnUiThread { drawsBeforeLayout }, "the overlay drew a view that waited for its layout")
+    }
+
+    @Test
+    fun anAnimatingHostUnderALiveUnderlayRepaintsOnlyWhatChanged() {
+        val square = showViewHost()
+        val repaints = AtomicInteger()
+        compose.runOnUiThread {
+            val decorView = compose.activity.window.decorView
+            decorView.overlay.add(DrawCounter(repaints) { canvas -> canvas.width >= decorView.width })
+        }
+        showInPopupWindow()
+        awaitTheLiveHost()
+
+        onEveryFrame(square::invalidate) {
+            awaitBackdropOf(HOST)
+            SystemClock.sleep(SETTLE_MILLIS)
+            val repainted = repaints.get()
+
+            val draws = countDrawsOver(ANIMATED_FRAMES)
+
+            val wholeRepaints = repaints.get() - repainted
+            assertTrue(draws.overlay > ANIMATED_FRAMES / 2, "the overlay did not follow the host: $draws")
+            assertTrue(wholeRepaints <= ANIMATED_FRAMES / 10, "the host repainted whole $wholeRepaints times over $draws")
+        }
+    }
+
+    @Test
+    fun aLiveUnderlayOnASoftwareLayerFollowsTheHost() = assertASoftwareLayerFollowsTheHost(
+        layerOwner = { overlay },
+        isLayerSetBeforeShowing = true,
+    )
+
+    @Test
+    fun aLiveUnderlayInsideASoftwareLayerFollowsTheHost() = assertASoftwareLayerFollowsTheHost(
+        layerOwner = { overlay.parent as View },
+        isLayerSetBeforeShowing = true,
+    )
+
+    @Test
+    fun aLiveUnderlayMovedToASoftwareLayerFollowsTheHost() = assertASoftwareLayerFollowsTheHost(
+        layerOwner = { overlay.parent as View },
+        isLayerSetBeforeShowing = false,
+    )
+
+    @Test
+    fun aMovedLiveUnderlayInAnInvisibleParentGoesQuiet() {
+        showHalvedHost()
+        val popup = showInPopupWindow()
+        awaitTheLiveHost()
+        val parent = overlay.parent as View
+
+        compose.runOnUiThread { parent.visibility = View.INVISIBLE }
+        SystemClock.sleep(SETTLE_MILLIS)
+        compose.runOnUiThread { popup.update(compose.activity.window.decorView.width / 4, 0, CONTENT_PX, CONTENT_PX) }
+        SystemClock.sleep(SETTLE_MILLIS)
+
+        assertEquals(Draws(host = 0, overlay = 0), countDrawsOver(QUIET_FRAMES), "an invisible underlay kept drawing")
+
+        compose.runOnUiThread { parent.visibility = View.VISIBLE }
+        awaitBackdropOf(RIGHT_HALF)
     }
 
     @Test
@@ -321,6 +416,36 @@ class LiveUnderlayTest {
         assertTrue(drawsTheHostLive(), "the underlay stopped drawing the host live, reported $reported")
     }
 
+    private fun assertALiveUnderlayOpensOver(view: (Context) -> View) {
+        val animated = compose.runOnUiThread { view(compose.activity).also(::showHostWith) }
+        SystemClock.sleep(SETTLE_MILLIS)
+
+        showInPopupWindow()
+        awaitTheLiveHost()
+        awaitBackdropOf(HOST)
+
+        compose.runOnUiThread { (animated.parent as View).setBackgroundColor(Color.Blue.toArgb()) }
+        awaitBackdropOf(Color.Blue)
+        assertTrue(drawsTheHostLive(), "the underlay stopped drawing the host live, reported $reported")
+    }
+
+    private fun assertASoftwareLayerFollowsTheHost(layerOwner: () -> View, isLayerSetBeforeShowing: Boolean) {
+        val square = showViewHost()
+        fun switchToASoftwareLayer() = layerOwner().setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        if (isLayerSetBeforeShowing) {
+            showInPopupWindow(beforeShowing = ::switchToASoftwareLayer)
+        } else {
+            showInPopupWindow()
+            awaitTheLiveHost()
+            awaitBackdropOf(HOST)
+            compose.runOnUiThread { switchToASoftwareLayer() }
+        }
+        awaitBackdropOf(HOST)
+
+        compose.runOnUiThread { (square.parent as View).setBackgroundColor(Color.Blue.toArgb()) }
+        awaitBackdropOf(Color.Blue)
+    }
+
     private fun assertTheHostIsCapturedWith(view: (Context) -> View) {
         addToTheHost(showViewHost(), view)
         showInPopupWindow()
@@ -331,11 +456,11 @@ class LiveUnderlayTest {
         }
     }
 
-    private fun whileRedrawingEveryFrame(view: View, assertion: () -> Unit) {
+    private fun onEveryFrame(action: () -> Unit, assertion: () -> Unit) {
         val choreographer = compose.runOnUiThread { Choreographer.getInstance() }
         val redraw = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
-                view.invalidate()
+                action()
                 choreographer.postFrameCallback(this)
             }
         }
@@ -439,15 +564,17 @@ class LiveUnderlayTest {
     }
 
     private fun showViewHost(): View = compose.runOnUiThread {
+        View(compose.activity).apply { setBackgroundColor(SQUARE.toArgb()) }.also(::showHostWith)
+    }
+
+    private fun showHostWith(square: View) {
         val activity = compose.activity
-        val square = View(activity).apply { setBackgroundColor(SQUARE.toArgb()) }
         val host = FrameLayout(activity).apply {
             setBackgroundColor(HOST.toArgb())
             val inset = SQUARE_INSET_PX
             addView(square, FrameLayout.LayoutParams(SQUARE_PX, SQUARE_PX).apply { setMargins(inset, inset, 0, 0) })
         }
         activity.setContentView(host)
-        square
     }
 
     private fun showHalvedHost(): Int {
@@ -497,15 +624,17 @@ class LiveUnderlayTest {
         val recordings = AtomicInteger()
         compose.runOnUiThread {
             val decorView = compose.activity.window.decorView
-            decorView.overlay.add(RecordingCounter(decorView, recordings))
+            decorView.overlay.add(DrawCounter(recordings) { canvas -> canvas.width < decorView.width })
         }
 
         return recordings
     }
 
-    private fun showInPopupWindow(): PopupWindow = compose.runOnUiThread {
-        val content = FrameLayout(compose.activity)
-        installUnderlay(content)
+    private fun showInPopupWindow(): PopupWindow = showInPopupWindow(beforeShowing = {})
+
+    private fun showInPopupWindow(beforeShowing: () -> Unit): PopupWindow = compose.runOnUiThread {
+        val content = opaqueContentWithTheUnderlay()
+        beforeShowing()
         val popup = PopupWindow(content, CONTENT_PX, CONTENT_PX)
         popup.showAtLocation(compose.activity.window.decorView, Gravity.CENTER, 0, 0)
         dismiss = popup::dismiss
@@ -514,10 +643,8 @@ class LiveUnderlayTest {
 
     private fun showInDialog() {
         compose.runOnUiThread {
-            val content = FrameLayout(compose.activity)
-            installUnderlay(content)
             val dialog = Dialog(compose.activity).apply {
-                setContentView(content, ViewGroup.LayoutParams(CONTENT_PX, CONTENT_PX))
+                setContentView(opaqueContentWithTheUnderlay(), ViewGroup.LayoutParams(CONTENT_PX, CONTENT_PX))
                 window?.setDimAmount(0f)
                 window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
                 show()
@@ -526,15 +653,20 @@ class LiveUnderlayTest {
         }
     }
 
-    private fun installUnderlay(content: View) {
-        overlay = content
-        content.blurredUnderlay(
+    private fun opaqueContentWithTheUnderlay(): View {
+        overlay = View(compose.activity)
+        overlay.blurredUnderlay(
             blurRadius = BLUR_PX,
             tint = TINT.toArgb(),
             fallback = FALLBACK.toArgb(),
             liveSnapshot = true,
             onSourceChange = { reported += it },
         )
+
+        return FrameLayout(compose.activity).apply {
+            setBackgroundColor(BEHIND_THE_BACKDROP.toArgb())
+            addView(this@LiveUnderlayTest.overlay)
+        }
     }
 
     private fun awaitTheLiveHost() {
@@ -596,6 +728,7 @@ class LiveUnderlayTest {
         const val MOVES_TIMEOUT_SECONDS = 10L
         const val SETTLE_MILLIS = 300L
         const val QUIET_FRAMES = 30
+        const val ANIMATED_FRAMES = 60
         const val BLUR_PX = 16f
         const val UNDERLAYS_ACROSS_THE_HOST = 5
         const val POPUP_SHARE_OF_THE_HOST_WIDTH = 0.75f
@@ -604,13 +737,17 @@ class LiveUnderlayTest {
     }
 }
 
-private class RecordingCounter(private val host: View, private val recordings: AtomicInteger) :
+private class DrawCounter(private val draws: AtomicInteger, private val isCounted: (Canvas) -> Boolean) :
     ColorDrawable(android.graphics.Color.TRANSPARENT) {
 
     override fun draw(canvas: Canvas) {
-        val isDownscaled = canvas.width < host.width
-        if (isDownscaled) recordings.incrementAndGet()
+        if (isCounted(canvas)) draws.incrementAndGet()
     }
+}
+
+private class SelfDrivenView(context: Context, private val onEveryDraw: View.() -> Unit) : View(context) {
+
+    override fun onDraw(canvas: Canvas) = onEveryDraw()
 }
 
 private class ScrollingFrame(context: Context) : FrameLayout(context) {

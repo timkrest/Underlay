@@ -7,4 +7,6 @@ import androidx.compose.ui.unit.IntOffset
 
 internal fun View.topLeftOnScreen(): IntOffset = IntArray(2).also(::getLocationOnScreen).let { (x, y) -> IntOffset(x, y) }
 
+internal fun View.windowTopLeftOnScreen(): IntOffset = topLeftOnScreen() - topLeftInWindow()
+
 internal fun View.topLeftInWindow(): IntOffset = IntArray(2).also(::getLocationInWindow).let { (x, y) -> IntOffset(x, y) }

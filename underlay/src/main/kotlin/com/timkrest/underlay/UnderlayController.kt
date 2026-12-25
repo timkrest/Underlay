@@ -24,12 +24,14 @@ import com.timkrest.underlay.blur.bestSnapshotBlurFor
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshot
 import com.timkrest.underlay.window.DecorViewEvents
+import com.timkrest.underlay.window.NextFrame
 import com.timkrest.underlay.window.UnderlayWindows
 import com.timkrest.underlay.window.WindowCapture
 import com.timkrest.underlay.window.crossWindowBlurOrNull
 import com.timkrest.underlay.window.liveHostOrNull
 import com.timkrest.underlay.window.topLeftInWindow
 import com.timkrest.underlay.window.topLeftOnScreen
+import com.timkrest.underlay.window.windowTopLeftOnScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
@@ -49,24 +51,26 @@ internal class UnderlayController(
     private val fader = SnapshotFader(onMain, onRedraw)
     private val windowManager = view.context.getSystemService<WindowManager>()
     private val windows = UnderlayWindows.resolve(view, windowManager, ownWindow)
+    private val liveHost = liveHostOrNull(windows.host, view, windows::mayShowHost)
+    private val liveRedraw = NextFrame(onRedraw)
     private val backdrop = UnderlayBackdrop(
         systemBlur = crossWindowBlurOrNull(windows.overlay, windowManager),
         snapshot = windows.host?.let { host ->
             { onChange -> HostSnapshot(WindowCapture(host, windows::mayShowHost), bestSnapshotBlurFor(view), onMain, onChange) }
         },
-        liveHost = liveHostOrNull(windows.host, view, windows::mayShowHost),
+        liveHost = liveHost,
         hostEvents = windows.host?.let { host ->
             { onResize, onDraw -> DecorViewEvents(host.decorView, onResize, onDraw, ::recheckHost) }
         },
         onChange = ::onBackdropChange,
-        onLiveHostDrawn = onRedraw,
+        onLiveHostDrawn = ::onLiveHostDrawn,
     )
     private val observedTree = view.viewTreeObserver
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
         onBeforeDraw()
         true
     }
-    private var drawnOrigin: IntOffset? = null
+    private var redrawnOrigin: IntOffset? = null
 
     var source: UnderlaySource? = null
         private set
@@ -82,6 +86,7 @@ internal class UnderlayController(
         val tree = observedTree.takeIf(ViewTreeObserver::isAlive) ?: view.viewTreeObserver
         tree.removeOnPreDrawListener(beforeDraw)
         backdrop.release()
+        liveRedraw.cancel()
         fader.stop()
         source = null
     }
@@ -90,7 +95,7 @@ internal class UnderlayController(
         val image = image ?: return
         val origin = originInHost() ?: return
 
-        drawnOrigin = origin
+        redrawnOrigin = origin
         canvas.withClip(area) {
             if (clip != null) clipPath(clip)
             image.draw(this, area, origin, colorFilter, (fader.alpha * alpha).roundToInt())
@@ -111,7 +116,20 @@ internal class UnderlayController(
         backdrop.setArea(blurArea())
         backdrop.reassertSystemBlur()
         recheckHost()
-        if (source == UnderlaySource.Snapshot && originInHost() != drawnOrigin) onRedraw()
+        if (source == UnderlaySource.Snapshot) redrawIfMoved()
+    }
+
+    private fun redrawIfMoved() {
+        val origin = originInHost()
+        if (origin == redrawnOrigin) return
+
+        redrawnOrigin = origin
+        onRedraw()
+    }
+
+    private fun onLiveHostDrawn() {
+        liveHost?.recordIfMissing()
+        liveRedraw.request()
     }
 
     private fun blurArea(): BlurArea {
@@ -125,7 +143,7 @@ internal class UnderlayController(
     private fun originInHost(): IntOffset? {
         val host = windows.host ?: return null
 
-        return view.topLeftOnScreen() - host.decorView.topLeftOnScreen() + offsetInView().round()
+        return view.topLeftOnScreen() - host.decorView.windowTopLeftOnScreen() + offsetInView().round()
     }
 
     private fun onBackdropChange() {

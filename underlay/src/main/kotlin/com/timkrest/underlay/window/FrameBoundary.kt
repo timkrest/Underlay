@@ -12,6 +12,28 @@ internal suspend fun awaitDrawnFrame() {
     awaitVsync()
 }
 
+internal class NextFrame(private val action: () -> Unit) {
+
+    private val choreographer = Choreographer.getInstance()
+    private var isRequested = false
+    private val callback = Choreographer.FrameCallback {
+        isRequested = false
+        action()
+    }
+
+    fun request() {
+        if (isRequested) return
+
+        isRequested = true
+        choreographer.postFrameCallback(callback)
+    }
+
+    fun cancel() {
+        isRequested = false
+        choreographer.removeFrameCallback(callback)
+    }
+}
+
 internal suspend fun awaitVsync(): Unit = suspendCancellableCoroutine { continuation ->
     val choreographer = Choreographer.getInstance()
     val callback = Choreographer.FrameCallback { continuation.resume(Unit) }

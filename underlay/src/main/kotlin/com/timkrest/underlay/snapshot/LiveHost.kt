@@ -10,5 +10,7 @@ internal interface LiveHost : HostImage {
 
     fun markStale()
 
+    fun recordIfMissing()
+
     fun discard()
 }

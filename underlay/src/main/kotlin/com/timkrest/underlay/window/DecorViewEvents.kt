@@ -34,9 +34,16 @@ internal class DecorViewEvents(
         true
     }
 
+    private val attachListener = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(attached: View) = joinWindowTree()
+
+        override fun onViewDetachedFromWindow(detached: View) = leaveWindowTree()
+    }
+
     init {
         decorView.addOnLayoutChangeListener(layoutListener)
-        decorView.viewTreeObserver.addOnPreDrawListener(preDrawListener)
+        decorView.addOnAttachStateChangeListener(attachListener)
+        if (decorView.isAttachedToWindow) joinWindowTree()
     }
 
     override val showsExternalContent: Boolean
@@ -49,18 +56,31 @@ internal class DecorViewEvents(
         }
 
     override fun followDraws(isFollowing: Boolean) {
-        val observer = decorView.viewTreeObserver
-        if (isFollowing == isFollowingDraws || !observer.isAlive) return
+        if (isFollowing == isFollowingDraws) return
 
         isFollowingDraws = isFollowing
-        if (isFollowing) observer.addOnDrawListener(drawListener) else observer.removeOnDrawListener(drawListener)
+        if (!decorView.isAttachedToWindow) return
+
+        val tree = decorView.viewTreeObserver
+        if (isFollowing) tree.addOnDrawListener(drawListener) else tree.removeOnDrawListener(drawListener)
     }
 
     override fun release() {
-        followDraws(isFollowing = false)
         decorView.removeOnLayoutChangeListener(layoutListener)
-        val observer = decorView.viewTreeObserver
-        if (observer.isAlive) observer.removeOnPreDrawListener(preDrawListener)
+        decorView.removeOnAttachStateChangeListener(attachListener)
+        if (decorView.isAttachedToWindow) leaveWindowTree()
+    }
+
+    private fun joinWindowTree() {
+        val tree = decorView.viewTreeObserver
+        tree.addOnPreDrawListener(preDrawListener)
+        if (isFollowingDraws) tree.addOnDrawListener(drawListener)
+    }
+
+    private fun leaveWindowTree() {
+        val tree = decorView.viewTreeObserver
+        tree.removeOnPreDrawListener(preDrawListener)
+        if (isFollowingDraws) tree.removeOnDrawListener(drawListener)
     }
 
     private fun onLayout(newSize: IntSize) {

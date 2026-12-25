@@ -196,6 +196,8 @@ internal class FakeLiveHost(override var isDrawable: Boolean) : LiveHost {
 
     override fun draw(canvas: Canvas, area: Rect, originInHost: IntOffset, colorFilter: ColorFilter?, alpha: Int) = Unit
 
+    override fun recordIfMissing() = Unit
+
     override fun discard() {
         discards++
     }
