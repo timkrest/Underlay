@@ -45,8 +45,8 @@ version.
   as did one in a view with `LAYER_TYPE_SOFTWARE`, its own or a parent's.
 - A `Snapshot` was shifted when the keyboard panned the host window.
 - A `Snapshot` moved, shrank and turned together with an overlay that was scaled or rotated, as
-  during `scaleIn`, instead of staying over the host. A live one on API 31+ also ignored a scale set
-  on the host's decor view.
+  during `scaleIn`, instead of staying over the host. A live one on API 31+ and any one below API 26
+  also ignored a scale set on the host's decor view.
 - Below API 26 a live `Snapshot` froze under a dialog shown before its activity's window, such as a
   `DialogFragment` restored after rotation.
 - An underlay in an invisible parent redrew on every frame after its window had moved.

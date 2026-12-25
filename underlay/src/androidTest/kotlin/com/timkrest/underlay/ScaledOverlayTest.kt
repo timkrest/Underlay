@@ -4,6 +4,7 @@ package com.timkrest.underlay
 
 import android.app.Dialog
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -21,7 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,6 +114,7 @@ class ScaledOverlayTest {
 
     @Test
     fun aCutoutUnderAScaledOverlayLinesUpWithItsTarget() {
+        assumeTrue("Android 7.0 does not scale a path clip with its view", Build.VERSION.SDK_INT != Build.VERSION_CODES.N)
         val cutout = UnderlayCutout()
         showComposeOverlay(liveSnapshot = false, cutout) {
             Box(Modifier.size(TARGET_SIZE).underlayCutout(cutout).background(TARGET))
@@ -117,7 +123,16 @@ class ScaledOverlayTest {
 
         assertShows("the middle of the target", Offset.Zero, TARGET)
         assertShows("the edge inside the target", Offset(halfOfTheTarget - EDGE_PX, 0f), TARGET)
-        assertShows("the host above it", Offset(besideTheBorder, -halfOfTheTarget * 2), RIGHT.tinted(TINT))
+        assertShows("the host above it", Offset(besideTheBorder, -halfOfTheTarget * 1.6f), RIGHT.tinted(TINT))
+    }
+
+    @Test
+    fun aShapeUnderAScaledOverlayIsScaledWithIt() {
+        showComposeOverlay(liveSnapshot = false, shape = TOP_HALF)
+
+        assertShows("the underlay in the upper half", Offset(besideTheBorder, -besideTheBorder), RIGHT.tinted(TINT))
+        assertShows("the host above the underlay", Offset(besideTheBorder, -aboveTheHalvedOverlay()), RIGHT)
+        assertShows("the host in the lower half", Offset(besideTheBorder, besideTheBorder), RIGHT)
     }
 
     @Test
@@ -129,6 +144,9 @@ class ScaledOverlayTest {
         assertTheBackdropLinesUpWithTheHost(centerOfTheHost)
     }
 
+    private fun aboveTheHalvedOverlay(): Float =
+        compose.runOnUiThread { compose.activity.findViewById<View>(android.R.id.content).height * 0.3f }
+
     private fun narrowTheHostWindow(): Offset = compose.runOnUiThread {
         val decorView = compose.activity.window.decorView
         decorView.pivotX = 0f
@@ -139,6 +157,7 @@ class ScaledOverlayTest {
     private fun showComposeOverlay(
         liveSnapshot: Boolean,
         cutout: UnderlayCutout? = null,
+        shape: Shape? = null,
         target: @Composable () -> Unit = {},
     ) {
         systemBlur.switchOff()
@@ -159,6 +178,7 @@ class ScaledOverlayTest {
                             tint = TINT,
                             fallback = Color.Yellow,
                             liveSnapshot = liveSnapshot,
+                            shape = shape,
                             cutout = cutout,
                             onSourceChange = { reported += it },
                         ),
@@ -201,6 +221,9 @@ class ScaledOverlayTest {
         val TARGET_SIZE = 80.dp
         val BLUR = 8.dp
         val BESIDE_THE_BORDER = 30.dp
+        val TOP_HALF: Shape = GenericShape { size, _ ->
+            addRect(Rect(0f, 0f, size.width, size.height / 2))
+        }
         val FULL_WINDOW = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         const val HALF = 0.5f
         const val QUARTER_TURN = 90f

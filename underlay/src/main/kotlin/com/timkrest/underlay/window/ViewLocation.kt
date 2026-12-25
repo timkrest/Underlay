@@ -19,7 +19,7 @@ internal fun View.topLeftOnScreen(): IntOffset = IntArray(2).also(::getLocationO
 
 private fun View.windowTopLeftOnScreen(): IntOffset = topLeftOnScreen() - topLeftInWindow()
 
-internal fun View.topLeftInWindow(): IntOffset = IntArray(2).also(::getLocationInWindow).let { (x, y) -> IntOffset(x, y) }
+private fun View.topLeftInWindow(): IntOffset = IntArray(2).also(::getLocationInWindow).let { (x, y) -> IntOffset(x, y) }
 
 internal fun Matrix.fromScreenTo(windowRoot: View): Matrix = apply {
     val (left, top) = windowRoot.windowTopLeftOnScreen()

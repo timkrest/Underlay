@@ -87,7 +87,8 @@ counts too.
 A cutout is subtracted from the path the underlay is clipped to. Its bounds are read from the
 element on demand: before each frame of the overlay, and in the frame after each frame of the host,
 because Compose may lay out while it draws. The overlay redraws only when they have changed, so the
-cutout can trail a moving element by a frame.
+cutout can trail a moving element by a frame. Android 7.0 doesn't scale a path clip with its view,
+so there the snapshot under a scaled overlay misses the outline of a cutout or a `shape`.
 
 `blurRadius` is the radius `Modifier.blur`, `blurBehindRadius` and `RenderEffect.createBlurEffect`
 take, in window pixels. The snapshot turns it into the platform's Gaussian sigma,

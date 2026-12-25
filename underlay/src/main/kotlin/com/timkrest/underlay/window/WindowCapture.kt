@@ -89,9 +89,9 @@ private suspend fun Window.requestPixelCopy(destination: Bitmap): Boolean =
 
 private fun View.drawDownscaled(width: Int, height: Int): Bitmap? = try {
     createBitmap(width, height).also { drawn ->
-        val (left, top) = topLeftInWindow()
+        val toWindow = matrixToScreen().fromScreenTo(this)
         Canvas(drawn).withScale(1f / CaptureScale.DOWNSCALE, 1f / CaptureScale.DOWNSCALE) {
-            translate(left.toFloat(), top.toFloat())
+            concat(toWindow)
             draw(this)
         }
     }
