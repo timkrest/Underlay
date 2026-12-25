@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
@@ -37,6 +39,10 @@ class HostPannedByTheKeyboardTest {
     @get:Rule
     val softKeyboard = SoftKeyboardRule()
 
+    private val overlaySide = 60.dp.roundToPx()
+    private val overlayTop = 100.dp.roundToPx()
+    private val besideTheOverlay = 20.dp.roundToPx().toFloat()
+    private val cutoutSide = 20.dp.roundToPx()
     private lateinit var field: EditText
     private lateinit var host: FrameLayout
     private lateinit var underlay: View
@@ -71,7 +77,7 @@ class HostPannedByTheKeyboardTest {
 
         compose.awaitOrFail({ "the cutout shows ${backdropAndHostBesideIt()}, panned by ${pan()}" }) {
             val (cutout, hostBesideIt) = backdropAndHostBesideIt()
-            val (aboveTheCutout, hostBesideThat) = backdropAndHostBesideIt(dy = -CUTOUT_PX.toFloat())
+            val (aboveTheCutout, hostBesideThat) = backdropAndHostBesideIt(dy = -cutoutSide.toFloat())
             cutout.matches(hostBesideIt) && aboveTheCutout.matches(hostBesideThat.tinted(TINT))
         }
     }
@@ -80,9 +86,9 @@ class HostPannedByTheKeyboardTest {
         val overlayCenter = underlay.centerOnScreen()
         val (hostLeft, hostTop) = IntArray(2).also(host::getLocationOnScreen)
         val target = View(compose.activity)
-        val position = FrameLayout.LayoutParams(CUTOUT_PX, CUTOUT_PX).apply {
-            leftMargin = overlayCenter.x.roundToInt() - hostLeft - CUTOUT_PX / 2
-            topMargin = overlayCenter.y.roundToInt() - hostTop - CUTOUT_PX / 2
+        val position = FrameLayout.LayoutParams(cutoutSide, cutoutSide).apply {
+            leftMargin = overlayCenter.x.roundToInt() - hostLeft - cutoutSide / 2
+            topMargin = overlayCenter.y.roundToInt() - hostTop - cutoutSide / 2
         }
         host.addView(target, position)
         viewUnderlay.setCutout(target)
@@ -104,7 +110,7 @@ class HostPannedByTheKeyboardTest {
         }
         val screen = screenshot()
 
-        return screen.colorAt(center) to screen.colorAt(center.copy(x = BESIDE_THE_OVERLAY_PX))
+        return screen.colorAt(center) to screen.colorAt(center.copy(x = besideTheOverlay))
     }
 
     private fun showAGradientHostWithAFieldAtTheBottom() = compose.runOnUiThread {
@@ -150,10 +156,12 @@ class HostPannedByTheKeyboardTest {
             setBackgroundColor(behindTheUnderlay.toArgb())
             addView(underlay)
         }
-        val popup = PopupWindow(content, OVERLAY_PX, OVERLAY_PX)
-        popup.showAtLocation(activity.window.decorView, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, OVERLAY_TOP_PX)
+        val popup = PopupWindow(content, overlaySide, overlaySide)
+        popup.showAtLocation(activity.window.decorView, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, overlayTop)
         dismiss = popup::dismiss
     }
+
+    private fun Dp.roundToPx(): Int = with(compose.density) { roundToPx() }
 
     private fun inputMethodManager(): InputMethodManager = checkNotNull(compose.activity.getSystemService())
 
@@ -162,9 +170,5 @@ class HostPannedByTheKeyboardTest {
         const val FIELD_HEIGHT_PX = 120
         const val MIN_PAN_PX = 200
         const val PAN_POLL_MILLIS = 300L
-        const val OVERLAY_PX = 120
-        const val CUTOUT_PX = 40
-        const val OVERLAY_TOP_PX = 300
-        const val BESIDE_THE_OVERLAY_PX = 40f
     }
 }

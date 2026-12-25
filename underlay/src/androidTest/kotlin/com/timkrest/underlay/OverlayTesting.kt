@@ -112,10 +112,12 @@ class SystemBlurRule : ExternalResource() {
     private val batterySaver = DeviceSetting("global", "battery_saver_constants")
     private val reducedEffects = DeviceSetting("global", "disable_window_blurs")
     private var isSavingBattery = false
+    private var hasReducedEffects = false
 
     override fun after() {
         reducedEffects.restore()
         if (isSavingBattery) stopSavingBattery()
+        if (hasReducedEffects) untilCrossWindowBlurIs(isEnabled = true)
     }
 
     fun switchOff() {
@@ -127,7 +129,11 @@ class SystemBlurRule : ExternalResource() {
         untilCrossWindowBlurIs(isEnabled = false) { shell("cmd power set-mode 1") }
     }
 
-    fun reduceEffects() = reducedEffects.set("1")
+    fun reduceEffects() {
+        hasReducedEffects = hasReducedEffects || isCrossWindowBlurEnabled()
+        reducedEffects.set("1")
+        untilCrossWindowBlurIs(isEnabled = false)
+    }
 
     fun allowEffects() = reducedEffects.set("0")
 
@@ -138,7 +144,7 @@ class SystemBlurRule : ExternalResource() {
         batterySaver.restore()
     }
 
-    private fun untilCrossWindowBlurIs(isEnabled: Boolean, askTheSystem: () -> Unit) {
+    private fun untilCrossWindowBlurIs(isEnabled: Boolean, askTheSystem: () -> Unit = {}) {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
         while (isCrossWindowBlurEnabled() != isEnabled) {
             check(SystemClock.uptimeMillis() < deadline) { "cross-window blur never became enabled=$isEnabled" }

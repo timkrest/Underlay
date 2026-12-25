@@ -73,6 +73,7 @@ class ComposeCutoutTest {
     private var isTargetMarked by mutableStateOf(true)
     private var isTargetPlaced by mutableStateOf(true)
     private var progress by mutableFloatStateOf(1f)
+    private val step get() = with(compose.density) { STEP.roundToPx() }
 
     @Volatile
     private var target = Rect.Zero
@@ -112,9 +113,9 @@ class ComposeCutoutTest {
         settle()
         val drawn = draws.get()
 
-        targetOffset = IntOffset(0, STEP_PX)
+        targetOffset = IntOffset(0, step)
 
-        assertShows("the target" to { left.center + Offset(0f, STEP_PX.toFloat()) }, TARGET)
+        assertShows("the target" to { left.center + Offset(0f, step.toFloat()) }, TARGET)
         assertShows("the place it left" to { left.center }, TARGET.tinted(TINT))
         settle()
         assertEquals(drawn + 1, draws.get(), "one new position took another number of redraws")
@@ -125,9 +126,9 @@ class ComposeCutoutTest {
         showDialogOverHost(liveSnapshot = true)
         val left = target
 
-        repeat(MOVES) { move -> compose.runOnIdle { targetOffset = IntOffset(0, STEP_PX * (move + 1) / MOVES) } }
+        repeat(MOVES) { move -> compose.runOnIdle { targetOffset = IntOffset(0, step * (move + 1) / MOVES) } }
 
-        assertShows("the target" to { left.center + Offset(0f, STEP_PX.toFloat()) }, TARGET)
+        assertShows("the target" to { left.center + Offset(0f, step.toFloat()) }, TARGET)
         assertShows("the place it left" to { left.center }, HOST.tinted(TINT))
     }
 
@@ -418,6 +419,7 @@ class ComposeCutoutTest {
         val TARGET = Color.Blue
         val FALLBACK = Color.Yellow
         val TARGET_SIZE = 80.dp
+        val STEP = 120.dp
         val FULL_WINDOW = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         val START_HALF: Shape = GenericShape { size, direction ->
             val left = if (direction == LayoutDirection.Rtl) size.width / 2 else 0f
@@ -436,7 +438,6 @@ class ComposeCutoutTest {
         const val VIEW_SCALE = 0.5f
         const val EDGE_PX = 3f
         const val BLED_BLUE = 0.1f
-        const val STEP_PX = 400
         const val MOVES = 12
         const val LIST_ITEMS = 60
         const val SETTLE_MILLIS = 500L

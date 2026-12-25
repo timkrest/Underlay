@@ -46,6 +46,7 @@ class ScaledOverlayTest {
     private val reported = CopyOnWriteArrayList<UnderlaySource>()
     private var scale by mutableFloatStateOf(HALF)
     private var rotation by mutableFloatStateOf(0f)
+    private val besideTheBorder get() = with(compose.density) { BESIDE_THE_BORDER.toPx() }
 
     @Test
     fun aSnapshotUnderAScaledOverlayLinesUpWithTheHost() {
@@ -88,7 +89,7 @@ class ScaledOverlayTest {
             val overlay = View(compose.activity).apply {
                 scaleX = HALF
                 scaleY = HALF
-                blurredUnderlay(BLUR_PX, TINT.toArgb(), Color.Yellow.toArgb()) { reported += it }
+                blurredUnderlay(with(compose.density) { BLUR.toPx() }, TINT.toArgb(), Color.Yellow.toArgb()) { reported += it }
             }
             Dialog(compose.activity).apply {
                 setContentView(overlay)
@@ -116,7 +117,7 @@ class ScaledOverlayTest {
 
         assertShows("the middle of the target", Offset.Zero, TARGET)
         assertShows("the edge inside the target", Offset(halfOfTheTarget - EDGE_PX, 0f), TARGET)
-        assertShows("the host above it", Offset(BESIDE_THE_BORDER_PX, -halfOfTheTarget * 2), RIGHT.tinted(TINT))
+        assertShows("the host above it", Offset(besideTheBorder, -halfOfTheTarget * 2), RIGHT.tinted(TINT))
     }
 
     @Test
@@ -154,7 +155,7 @@ class ScaledOverlayTest {
                             rotationZ = rotation
                         }
                         .blurredUnderlay(
-                            blurRadius = 8.dp,
+                            blurRadius = BLUR,
                             tint = TINT,
                             fallback = Color.Yellow,
                             liveSnapshot = liveSnapshot,
@@ -180,8 +181,8 @@ class ScaledOverlayTest {
         compose.waitForIdle()
         SystemClock.sleep(SETTLE_MILLIS)
 
-        assertShows("the left of the border", centerOfTheHost - Offset(BESIDE_THE_BORDER_PX, 0f), LEFT.tinted(TINT))
-        assertShows("the right of the border", centerOfTheHost + Offset(BESIDE_THE_BORDER_PX, 0f), RIGHT.tinted(TINT))
+        assertShows("the left of the border", centerOfTheHost - Offset(besideTheBorder, 0f), LEFT.tinted(TINT))
+        assertShows("the right of the border", centerOfTheHost + Offset(besideTheBorder, 0f), RIGHT.tinted(TINT))
     }
 
     private fun assertShows(name: String, fromTheCenter: Offset, expected: Color) {
@@ -198,11 +199,11 @@ class ScaledOverlayTest {
         val RIGHT = Color.Blue
         val TARGET = Color.White
         val TARGET_SIZE = 80.dp
+        val BLUR = 8.dp
+        val BESIDE_THE_BORDER = 30.dp
         val FULL_WINDOW = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         const val HALF = 0.5f
         const val QUARTER_TURN = 90f
-        const val BLUR_PX = 24f
-        const val BESIDE_THE_BORDER_PX = 80f
         const val EDGE_PX = 3f
         const val SETTLE_MILLIS = 500L
     }

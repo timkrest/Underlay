@@ -77,10 +77,7 @@ class ViewUnderlayTest {
 
         val content = showInDialog()
 
-        compose.awaitOrFail({ "no host behind the dialog, reported $reported" }) {
-            reported.lastOrNull() == UnderlaySource.Snapshot &&
-                screenshot().colorAt(content.centerOnScreen()).matches(HOST.tinted(TINT))
-        }
+        awaitBackdropOf(HOST, content)
     }
 
     @Test
@@ -91,9 +88,7 @@ class ViewUnderlayTest {
             view.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         })
 
-        compose.awaitOrFail({ "no host behind the software layer, reported $reported" }) {
-            screenshot().colorAt(content.centerOnScreen()).matches(HOST.tinted(TINT))
-        }
+        awaitBackdropOf(HOST, content)
     }
 
     @Test
@@ -179,7 +174,10 @@ class ViewUnderlayTest {
 
     @Test
     fun aDialogShownInTheBackgroundHasItsBackdropOnReturn() {
-        assumeTrue("Android 9 leaves a dialog shown in the background 0 px large", Build.VERSION.SDK_INT != Build.VERSION_CODES.P)
+        assumeTrue(
+            "Android 8 and 9 leave the window of a dialog shown in the background 0 px large",
+            Build.VERSION.SDK_INT !in Build.VERSION_CODES.O..Build.VERSION_CODES.P,
+        )
         systemBlur.switchOff()
         lateinit var content: View
         showHost()
@@ -476,9 +474,10 @@ class ViewUnderlayTest {
     }
 
     private fun awaitBackdropOf(host: Color, content: View) {
-        compose.awaitOrFail({ "no $host host behind the dialog, reported $reported" }) {
-            reported.lastOrNull() == UnderlaySource.Snapshot &&
-                screenshot().colorAt(content.centerOnScreen()).matches(host.tinted(TINT))
+        var shown: Color? = null
+        compose.awaitOrFail({ "no $host host behind ${content.width}x${content.height} px, it shows $shown, reported $reported" }) {
+            if (reported.lastOrNull() == UnderlaySource.Snapshot) shown = screenshot().colorAt(content.centerOnScreen())
+            shown?.matches(host.tinted(TINT)) == true
         }
     }
 

@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import org.junit.After
@@ -37,6 +39,12 @@ class ViewCutoutTest {
     @get:Rule
     val systemBlur = SystemBlurRule()
 
+    private val targetSide = 60.dp.roundToPx()
+    private val half = targetSide / 2f
+    private val targetLeft = 90.dp.roundToPx()
+    private val targetTop = 160.dp.roundToPx()
+    private val scrolledBy = 80.dp.roundToPx()
+    private val blur = 8.dp.roundToPx().toFloat()
     private val reported = CopyOnWriteArrayList<UnderlaySource>()
     private lateinit var scroll: ScrollView
     private lateinit var content: FrameLayout
@@ -49,7 +57,7 @@ class ViewCutoutTest {
         val activity = compose.activity
         target = View(activity).apply { setBackgroundColor(TARGET.toArgb()) }
         content = FrameLayout(activity).apply {
-            addView(target, FrameLayout.LayoutParams(TARGET_PX, TARGET_PX).apply { setMargins(TARGET_LEFT_PX, TARGET_TOP_PX, 0, 0) })
+            addView(target, FrameLayout.LayoutParams(targetSide, targetSide).apply { setMargins(targetLeft, targetTop, 0, 0) })
             addView(View(activity), FrameLayout.LayoutParams(1, CONTENT_PX))
         }
         scroll = ScrollView(activity).apply {
@@ -71,15 +79,15 @@ class ViewCutoutTest {
         val center = targetCenter()
 
         assertShows("the target", center, TARGET)
-        assertShows("the edge inside the target", center - Offset(HALF_PX - EDGE_PX, 0f), TARGET)
-        assertShows("the host beside it", center + Offset(TARGET_PX.toFloat(), 0f), HOST.tinted(TINT))
+        assertShows("the edge inside the target", center - Offset(half - EDGE_PX, 0f), TARGET)
+        assertShows("the host beside it", center + Offset(targetSide.toFloat(), 0f), HOST.tinted(TINT))
     }
 
     @Test
     fun theCornersOfARoundedCutoutAreCovered() {
-        showTheOverlay(cutoutRadius = HALF_PX)
+        showTheOverlay(cutoutRadius = half)
         val center = targetCenter()
-        val corner = Offset(HALF_PX - EDGE_PX * 2, HALF_PX - EDGE_PX * 2)
+        val corner = Offset(half - EDGE_PX * 2, half - EDGE_PX * 2)
 
         assertShows("the target", center, TARGET)
         compose.awaitOrFail({ "the corner stayed sharp" }) { !screenshot().colorAt(center + corner).matches(TARGET) }
@@ -91,14 +99,14 @@ class ViewCutoutTest {
         val start = targetCenter()
         assertShows("the target", start, TARGET)
 
-        scrollTo(SCROLL_PX)
+        scrollTo(scrolledBy)
         val scrolled = targetCenter()
-        assertEquals(SCROLL_PX.toFloat(), start.y - scrolled.y)
+        assertEquals(scrolledBy.toFloat(), start.y - scrolled.y)
         assertShows("the target", scrolled, TARGET)
         assertShows("the place it left", start, TARGET.tinted(TINT))
 
-        scrollTo(TARGET_TOP_PX + TARGET_PX / 2)
-        assertShows("the visible half", targetCenter() + Offset(0f, HALF_PX / 2), TARGET)
+        scrollTo(targetTop + targetSide / 2)
+        assertShows("the visible half", targetCenter() + Offset(0f, half / 2), TARGET)
 
         scrollTo(CONTENT_PX)
         assertShows("the place it left", start, TARGET.tinted(TINT))
@@ -115,9 +123,9 @@ class ViewCutoutTest {
         }
 
         val center = compose.runOnUiThread { scroll.topLeft() } +
-            Offset(TARGET_LEFT_PX + HALF_PX, TARGET_TOP_PX + HALF_PX)
-        assertShows("the edge inside the scaled target", center - Offset(TARGET_PX - EDGE_PX, 0f), TARGET)
-        assertShows("the edge inside the scaled target", center + Offset(TARGET_PX - EDGE_PX, 0f), TARGET)
+            Offset(targetLeft + half, targetTop + half)
+        assertShows("the edge inside the scaled target", center - Offset(targetSide - EDGE_PX, 0f), TARGET)
+        assertShows("the edge inside the scaled target", center + Offset(targetSide - EDGE_PX, 0f), TARGET)
     }
 
     @Test
@@ -131,22 +139,22 @@ class ViewCutoutTest {
         showTheOverlay()
         val center = compose.runOnUiThread {
             val (left, top) = IntArray(2).also(target::getLocationOnScreen)
-            Offset(left + HALF_PX / 2, top + HALF_PX)
+            Offset(left + half / 2, top + half)
         }
 
         assertShows("the target", center, TARGET)
-        assertShows("the edge inside the target", center + Offset(HALF_PX / 2 - EDGE_PX, 0f), TARGET)
-        assertShows("the host beside it", center + Offset(TARGET_PX.toFloat(), 0f), HOST.tinted(TINT))
+        assertShows("the edge inside the target", center + Offset(half / 2 - EDGE_PX, 0f), TARGET)
+        assertShows("the host beside it", center + Offset(targetSide.toFloat(), 0f), HOST.tinted(TINT))
     }
 
     @Test
     fun aTargetWithClipBoundsIsCutOutWhereItShows() {
-        compose.runOnUiThread { target.clipBounds = Rect(0, 0, TARGET_PX, TARGET_PX / 2) }
+        compose.runOnUiThread { target.clipBounds = Rect(0, 0, targetSide, targetSide / 2) }
         showTheOverlay()
         val center = targetCenter()
 
-        assertShows("the visible half", center - Offset(0f, HALF_PX / 2), TARGET)
-        assertShows("the host in place of the clipped half", center + Offset(0f, HALF_PX / 2), HOST.tinted(TINT))
+        assertShows("the visible half", center - Offset(0f, half / 2), TARGET)
+        assertShows("the host in place of the clipped half", center + Offset(0f, half / 2), HOST.tinted(TINT))
     }
 
     @Test
@@ -183,7 +191,7 @@ class ViewCutoutTest {
         val corner = compose.runOnUiThread { scroll.topLeft() } + Offset(EDGE_PX, EDGE_PX)
 
         assertShows("the target", center, TARGET)
-        assertShows("the host beside it", center + Offset(TARGET_PX.toFloat(), 0f), HOST.tinted(TINT))
+        assertShows("the host beside it", center + Offset(targetSide.toFloat(), 0f), HOST.tinted(TINT))
         assertShows("the corner outside the underlay", corner, HOST)
     }
 
@@ -217,7 +225,7 @@ class ViewCutoutTest {
         if (!systemBlurAllowed) systemBlur.switchOff()
         compose.runOnUiThread {
             val overlay = View(compose.activity)
-            underlay = overlay.blurredUnderlay(BLUR_PX, TINT.toArgb(), Color.Yellow.toArgb()) { reported += it }
+            underlay = overlay.blurredUnderlay(blur, TINT.toArgb(), Color.Yellow.toArgb()) { reported += it }
             underlay.cornerRadius = cornerRadius
             underlay.setCutout(target, cutoutRadius)
             dialog = Dialog(compose.activity).apply {
@@ -233,6 +241,8 @@ class ViewCutoutTest {
         awaitSource(UnderlaySource.Snapshot)
         SystemClock.sleep(SETTLE_MILLIS)
     }
+
+    private fun Dp.roundToPx(): Int = with(compose.density) { roundToPx() }
 
     private fun scrollTo(y: Int) = compose.runOnUiThread { scroll.scrollTo(0, y) }
 
@@ -255,13 +265,7 @@ class ViewCutoutTest {
     private companion object {
         val HOST = Color.Red
         val TARGET = Color.Blue
-        const val BLUR_PX = 24f
-        const val TARGET_PX = 200
-        const val HALF_PX = TARGET_PX / 2f
-        const val TARGET_LEFT_PX = 300
-        const val TARGET_TOP_PX = 800
         const val CONTENT_PX = 6000
-        const val SCROLL_PX = 400
         const val CORNER_PX = 80f
         const val EDGE_PX = 3f
         const val SETTLE_MILLIS = 500L
