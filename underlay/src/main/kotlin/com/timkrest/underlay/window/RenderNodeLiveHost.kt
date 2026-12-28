@@ -80,9 +80,9 @@ private class RenderNodeLiveHost(
         val region = regionUnder(fromWindow.mappedOut(area), effect.sigma)
         if (!hostContent.hasDisplayList() || region.isEmpty) return
 
-        node.recordIfNew(hostFrame, region) { drawRenderNode(hostContent) }
-        node.setEffect(effect)
-        canvas.withMatrix(toWindow) { node.draw(this, alpha) }
+        canvas.withMatrix(toWindow) {
+            node.draw(this, hostFrame, region, effect, alpha) { drawRenderNode(hostContent) }
+        }
     }
 
     private fun catchUpWithHost() {

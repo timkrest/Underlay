@@ -43,6 +43,13 @@ class HalvedBlurTest {
     }
 
     @Test
+    fun `pixels are halved until the rest of the blur is below the threshold`() {
+        assertEquals(HalvedSigma(halvings = 0, sigma = 3.9f), HalvedSigma.of(3.9f))
+        assertEquals(HalvedSigma(halvings = 1, sigma = sigmaOnHalvedPixels(5f)), HalvedSigma.of(5f))
+        assertEquals(HalvedSigma(halvings = 2, sigma = sigmaOnHalvedPixels(sigmaOnHalvedPixels(14.5f))), HalvedSigma.of(14.5f))
+    }
+
+    @Test
     fun `the strength does not change where halving starts`() {
         val everyPixel = spreadOnScreen { edge -> magnified(gaussian(edge, HALVING_FROM_SIGMA), HOST_PER_SNAPSHOT) }
         val halved = spreadOnScreen { edge ->

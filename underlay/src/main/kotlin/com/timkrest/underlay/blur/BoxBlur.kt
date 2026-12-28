@@ -16,6 +16,15 @@ private const val VARIANCE_ADDED_BY_HALVING = 0.75f
 
 internal fun sigmaOnHalvedPixels(sigma: Float): Float = sqrt(sigma * sigma - VARIANCE_ADDED_BY_HALVING) / 2
 
+internal data class HalvedSigma(val halvings: Int, val sigma: Float) {
+
+    companion object {
+
+        tailrec fun of(sigma: Float, halvings: Int = 0): HalvedSigma =
+            if (sigma < HALVING_FROM_SIGMA) HalvedSigma(halvings, sigma) else of(sigmaOnHalvedPixels(sigma), halvings + 1)
+    }
+}
+
 internal fun blurPixels(
     pixels: IntArray,
     width: Int,

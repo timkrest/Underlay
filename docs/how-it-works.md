@@ -58,12 +58,20 @@ capture is taken when the refusal ends. Underlay checks for that before every fr
 of the overlay, so nothing polls.
 
 On API 31+ the overlay blurs the copy as it draws it: the copy is recorded once into a `RenderNode`,
-and a new radius only replaces the node's effect. The platform keeps the blurred result until the
+and a new radius mostly just replaces the node's effect. The platform keeps the blurred result until the
 radius, the copy or the visible area changes, except on Qualcomm OpenGL drivers older than 571,
 where every overlay frame blurs again. Android 12 also keeps the blur of a copy that has been
 replaced, so every new recording gets a new effect. A software canvas, such as `View.drawToBitmap`
 or a view with `LAYER_TYPE_SOFTWARE`, can't draw a `RenderNode` and gets the box blur, computed once
 per copy and radius on the thread that draws.
+
+The platform blurs every pixel only up to a sigma of 4. For a stronger blur it first shrinks the
+picture by `4 / sigma`, so every new radius lands on another grid, and a host that stands still
+trembles under a sheet that is dragged. Underlay never asks for more than that: it halves the picture
+itself, exactly in two and as many times as the blur needs, on a grid fixed to the host. A new radius
+records the node again only when that number changes. The blurred node always draws into a layer,
+however weak the radius, so the overlay fades the picture as a whole and not each view of the host on
+its own. Without a radius a live host is drawn at its full size.
 
 `saturation` is a color matrix over the blurred snapshot, under the tint. A `ColorFilter` set on the
 background of a view goes on top of it. On API 31+ both join the blur in the node's `RenderEffect`.
@@ -115,7 +123,8 @@ so there the snapshot under a scaled overlay misses the outline of a cutout or a
 take, in window pixels. The snapshot turns it into the platform's Gaussian sigma,
 `0.57735 * radius + 0.5`, scaled to the quarter-size copy, so `Snapshot` blurs as hard as
 `Modifier.blur`. The box blur weighs the edges of its boxes, so it hits that sigma instead of the
-nearest whole box, and from a radius of about 27 px it runs on a copy half the size.
+nearest whole box. From a radius of about 27 px both blurs run on a copy half the size, and the
+`RenderEffect` halves it again for each doubling of the radius.
 
 `SystemBlur` is the system compositor's own filter and comes out weaker for the same radius: on the
 stock Android 14 emulator it reaches about three quarters of that sigma, on Android 17 between 0.7

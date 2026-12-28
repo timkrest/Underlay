@@ -81,6 +81,41 @@ class SnapshotBlurTest {
     }
 
     @Test
+    fun aStrongBlurOnTheGpuStaysCentredOnTheSeam() {
+        for (sigma in listOf(SIGMA, STRONGER_SIGMA)) {
+            val blurred = blurOnGpu().imageOf(halves(), sigma).onHardwareCanvas()
+
+            for (distance in 1..16 * CaptureScale.DOWNSCALE) {
+                val before = blurred.pixelAt(SEAM_PX - distance, CENTER_PX)
+                val after = blurred.pixelAt(SEAM_PX + distance - 1, CENTER_PX)
+                assertEquals(before.red, after.blue, absoluteTolerance = 0.02f, "$distance px from the seam at sigma $sigma")
+            }
+        }
+    }
+
+    @Test
+    fun aStrongBlurOnTheGpuCoversAnOddCaptureToItsEdge() {
+        for (size in listOf(CAPTURE_PX - 1, CAPTURE_PX - 3)) {
+            for (sigma in listOf(SIGMA, STRONGER_SIGMA)) {
+                val last = blurOnGpu().imageOf(filledWith(Color.Green, size), sigma).onHardwareCanvas()
+                    .pixelAt(size * CaptureScale.DOWNSCALE - 1, size * CaptureScale.DOWNSCALE - 1)
+
+                assertEquals(Color.Green, last, "the last pixel of $size at sigma $sigma")
+            }
+        }
+    }
+
+    @Test
+    fun theStepToHalvedPixelsHardlyShowsOnTheGpu() {
+        val before = blurOnGpu().imageOf(halves(), HALVING_FROM_SIGMA - 0.01f).onHardwareCanvas()
+        val after = blurOnGpu().imageOf(halves(), HALVING_FROM_SIGMA + 0.01f).onHardwareCanvas()
+
+        for (x in 0 until VIEW_PX) {
+            assertEquals(before.pixelAt(x, CENTER_PX).red, after.pixelAt(x, CENTER_PX).red, absoluteTolerance = 0.02f, "at $x px")
+        }
+    }
+
+    @Test
     fun aSoftwareCanvasGetsTheGpuSnapshotBlurred() {
         val seam = blurOnGpu().imageOf(halves(), SIGMA).onSoftwareCanvas().pixelAt(SEAM_PX, CENTER_PX)
 
@@ -148,8 +183,8 @@ class SnapshotBlurTest {
     private fun HostImage.drawOver(canvas: Canvas) =
         draw(canvas, Rect(0, 0, VIEW_PX, VIEW_PX), HostColors(), OPAQUE)
 
-    private fun filledWith(color: Color): ImageBitmap =
-        createBitmap(CAPTURE_PX, CAPTURE_PX).also { Canvas(it).drawRGB(0, (color.green * OPAQUE).toInt(), 0) }.asImageBitmap()
+    private fun filledWith(color: Color, size: Int = CAPTURE_PX): ImageBitmap =
+        createBitmap(size, size).also { Canvas(it).drawRGB(0, (color.green * OPAQUE).toInt(), 0) }.asImageBitmap()
 
     private fun Color.isMixed(): Boolean = red in MIXED && blue in MIXED
 
@@ -166,6 +201,7 @@ class SnapshotBlurTest {
 
     private companion object {
         const val SIGMA = 8f
+        const val STRONGER_SIGMA = 12f
         const val WEAKER_SIGMA = 2f
         const val WEAKEST_SIGMA = 0.56f
         const val CAPTURE_PX = 64

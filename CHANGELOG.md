@@ -9,6 +9,11 @@ version.
 
 ### Fixed
 
+- On API 31+ a `Snapshot` of a still host trembled, by up to a few pixels, while the radius changed,
+  as with `progress` under a dragged sheet, or while the overlay moved.
+- On API 31+ a live `Snapshot` turned pale at the weak end of a gesture: the window background shone
+  through the host, which looked like a flash.
+- On API 31+ a live `Snapshot` with a radius under about 3 px was not blurred.
 - A `refresh()` on every frame froze the `Snapshot` until the calls stopped.
 - An overlay with `liveSnapshot` dismissed from an `OnDrawListener` of the host crashed the app.
 - A cutout under a rotated overlay also uncovered the part of the element that the host clips.
