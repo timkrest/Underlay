@@ -65,6 +65,11 @@ replaced, so every new recording gets a new effect. A software canvas, such as `
 or a view with `LAYER_TYPE_SOFTWARE`, can't draw a `RenderNode` and gets the box blur, computed once
 per copy and radius on the thread that draws.
 
+`saturation` is a color matrix over the blurred snapshot, under the tint. A `ColorFilter` set on the
+background of a view goes on top of it. On API 31+ both join the blur in the node's `RenderEffect`.
+A `Paint` holds one filter, so below API 31 and on a software canvas the matrix goes on the paint and
+the caller's filter on a layer around it.
+
 A live snapshot on API 31+ is not a copy. The overlay records the host's decor view at a quarter of
 its size into a `RenderNode`, which keeps references to the host's own render nodes, and draws it
 through a second node that carries the `RenderEffect` blur and covers only the overlay's area plus

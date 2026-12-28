@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import com.timkrest.underlay.backdrop.BlurRadius
+import com.timkrest.underlay.snapshot.UNCHANGED_SATURATION
 import kotlin.math.roundToInt
 
 @JvmInline
@@ -11,6 +12,8 @@ internal value class UnderlayProgress private constructor(val fraction: Float) {
     fun radiusOf(full: BlurRadius): BlurRadius = full * fraction
 
     fun alphaOf(alpha: Int): Int = (alpha * fraction).roundToInt()
+
+    fun saturationOf(full: Float): Float = UNCHANGED_SATURATION + (full - UNCHANGED_SATURATION) * fraction
 
     fun snapshotOpacity(full: BlurRadius): Float = (fraction * full.timesHidingTheDownscale.coerceAtLeast(1f)).coerceAtMost(1f)
 

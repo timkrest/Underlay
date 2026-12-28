@@ -5,9 +5,11 @@ package com.timkrest.underlay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
+import com.timkrest.underlay.snapshot.requireSaturation
 
 public fun Modifier.blurredUnderlay(
     blurRadius: Dp,
@@ -17,11 +19,24 @@ public fun Modifier.blurredUnderlay(
     state: UnderlayState? = null,
     shape: Shape? = null,
     noise: Float = 0f,
+    saturation: Float = 1f,
     progress: (() -> Float)? = null,
     cutout: UnderlayCutout? = null,
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
 ): Modifier = this then
-    UnderlayElement(blurRadius, tint, fallback, liveSnapshot, state, shape, requireNoise(noise), progress, cutout, onSourceChange)
+    UnderlayElement(
+        blurRadius = blurRadius,
+        tint = tint,
+        fallback = fallback,
+        liveSnapshot = liveSnapshot,
+        state = state,
+        shape = shape,
+        noise = requireNoise(noise),
+        saturation = requireSaturation(saturation),
+        progress = progress,
+        cutout = cutout,
+        onSourceChange = onSourceChange,
+    )
 
 internal data class UnderlayElement(
     val blurRadius: Dp,
@@ -31,6 +46,7 @@ internal data class UnderlayElement(
     val state: UnderlayState?,
     val shape: Shape?,
     val noise: Float,
+    val saturation: Float,
     val progress: (() -> Float)?,
     val cutout: UnderlayCutout?,
     val onSourceChange: ((UnderlaySource) -> Unit)?,
@@ -42,11 +58,20 @@ internal data class UnderlayElement(
 
     override fun update(node: UnderlayNode) = node.update(this)
 
+    fun lookAt(progress: UnderlayProgress): UnderlayLook = UnderlayLook(
+        tint = tint.toArgb(),
+        fallback = fallback.toArgb(),
+        noise = noise,
+        saturation = saturation,
+        progress = progress,
+    )
+
     fun paintsLike(other: UnderlayElement): Boolean =
         tint == other.tint &&
             fallback == other.fallback &&
             shape == other.shape &&
             noise == other.noise &&
+            saturation == other.saturation &&
             cutout === other.cutout
 
     override fun InspectorInfo.inspectableProperties() {
@@ -58,6 +83,7 @@ internal data class UnderlayElement(
         properties["state"] = state
         properties["shape"] = shape
         properties["noise"] = noise
+        properties["saturation"] = saturation
         properties["progress"] = progress
         properties["cutout"] = cutout
     }

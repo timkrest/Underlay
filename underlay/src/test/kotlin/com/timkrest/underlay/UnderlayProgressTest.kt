@@ -30,6 +30,14 @@ class UnderlayProgressTest {
     }
 
     @Test
+    fun `the saturation moves away from the host's own with the progress`() {
+        assertEquals(1f, UnderlayProgress.of(0f).saturationOf(1.8f))
+        assertEquals(1.4f, UnderlayProgress.of(0.5f).saturationOf(1.8f), 0.001f)
+        assertEquals(0f, UnderlayProgress.Complete.saturationOf(0f))
+        assertEquals(1f, UnderlayProgress.of(0.3f).saturationOf(1f))
+    }
+
+    @Test
     fun `the snapshot is opaque once the blur hides its pixels`() {
         val radius = BlurRadius.ofPx(48f)
 

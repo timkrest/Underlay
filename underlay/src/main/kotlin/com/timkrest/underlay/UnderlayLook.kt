@@ -3,10 +3,12 @@
 package com.timkrest.underlay
 
 import androidx.annotation.ColorInt
+import com.timkrest.underlay.snapshot.UNCHANGED_SATURATION
 
 internal data class UnderlayLook(
     @get:ColorInt val tint: Int,
     @get:ColorInt val fallback: Int,
     val noise: Float = 0f,
+    val saturation: Float = UNCHANGED_SATURATION,
     val progress: UnderlayProgress = UnderlayProgress.Complete,
 )

@@ -43,7 +43,7 @@ class BitmapImageTest {
 
     private fun drawn(hostPixelsPerPixel: Int = CaptureScale.DOWNSCALE): Bitmap =
         createBitmap(AREA.width(), AREA.height()).also {
-            BitmapImage(snapshot, hostPixelsPerPixel).draw(Canvas(it), AREA, colorFilter = null, alpha = 255)
+            BitmapImage(snapshot, hostPixelsPerPixel).draw(Canvas(it), AREA, HostColors(), alpha = 255)
         }
 
     private companion object {

@@ -3,7 +3,6 @@
 package com.timkrest.underlay
 
 import android.graphics.Canvas
-import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.Rect
@@ -21,6 +20,7 @@ import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.backdrop.UnderlayBackdrop
 import com.timkrest.underlay.blur.bestSnapshotBlurFor
+import com.timkrest.underlay.snapshot.HostColors
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshot
 import com.timkrest.underlay.window.DecorViewEvents
@@ -101,7 +101,7 @@ internal class UnderlayController(
         source = null
     }
 
-    fun drawSnapshot(canvas: Canvas, area: Rect, clip: Path?, colorFilter: ColorFilter?, alpha: Int) {
+    fun drawSnapshot(canvas: Canvas, area: Rect, clip: Path?, colors: HostColors, alpha: Int) {
         val image = image ?: return
         val toHost = matrixToHost() ?: return
 
@@ -113,7 +113,7 @@ internal class UnderlayController(
         canvas.withClip(area) {
             if (clip != null) clipPath(clip)
             concat(fromHost)
-            image.draw(this, toHost.mappedOut(area), colorFilter, imageAlpha)
+            image.draw(this, toHost.mappedOut(area), colors, imageAlpha)
         }
     }
 

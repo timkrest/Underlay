@@ -3,7 +3,6 @@
 package com.timkrest.underlay.blur
 
 import android.graphics.Canvas
-import android.graphics.ColorFilter
 import android.graphics.RecordingCanvas
 import android.graphics.Rect
 import android.graphics.RenderEffect
@@ -13,13 +12,14 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.withScale
 import com.timkrest.underlay.snapshot.CaptureScale
+import com.timkrest.underlay.snapshot.HostColors
 
 @RequiresApi(Build.VERSION_CODES.S)
 internal class BlurredNode {
 
     private val node = RenderNode("UnderlayBlurredHost")
     private var sigma = 0f
-    private var colorFilter: ColorFilter? = null
+    private var colors = HostColors()
     private var isEffectOfOldContent = false
 
     fun isRecordedOver(region: Rect): Boolean = node.hasDisplayList() &&
@@ -38,13 +38,13 @@ internal class BlurredNode {
         isEffectOfOldContent = true
     }
 
-    fun setEffect(sigma: Float, colorFilter: ColorFilter?) {
-        if (!isEffectOfOldContent && sigma == this.sigma && colorFilter === this.colorFilter) return
+    fun setEffect(sigma: Float, colors: HostColors) {
+        if (!isEffectOfOldContent && sigma == this.sigma && colors == this.colors) return
 
         isEffectOfOldContent = false
         this.sigma = sigma
-        this.colorFilter = colorFilter
-        node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colorFilter))
+        this.colors = colors
+        node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colors))
     }
 
     fun draw(canvas: Canvas, alpha: Int) {
@@ -56,12 +56,10 @@ internal class BlurredNode {
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
-private fun renderEffectOf(radiusPx: Float, colorFilter: ColorFilter?): RenderEffect? {
+private fun renderEffectOf(radiusPx: Float, colors: HostColors): RenderEffect? {
     val blur = if (radiusPx > 0f) RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP) else null
 
-    return when {
-        colorFilter == null -> blur
-        blur == null -> RenderEffect.createColorFilterEffect(colorFilter)
-        else -> RenderEffect.createColorFilterEffect(colorFilter, blur)
+    return colors.filtersInOrder().fold(blur) { input, filter ->
+        if (input == null) RenderEffect.createColorFilterEffect(filter) else RenderEffect.createColorFilterEffect(filter, input)
     }
 }

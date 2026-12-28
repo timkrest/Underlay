@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import androidx.annotation.ColorInt
 import com.timkrest.underlay.blur.OPAQUE
+import com.timkrest.underlay.snapshot.HostColors
 import kotlin.math.roundToInt
 
 internal class UnderlayPainter {
@@ -33,11 +34,13 @@ internal class UnderlayPainter {
     ) {
         val source = controller?.source ?: UnderlaySource.Fallback
         val fillAlpha = look.progress.alphaOf(alpha)
-        if (source == UnderlaySource.Snapshot) controller?.drawSnapshot(canvas, bounds, clip, colorFilter, alpha)
+        if (source == UnderlaySource.Snapshot) controller?.drawSnapshot(canvas, bounds, clip, hostColorsOf(look), alpha)
         if (source == UnderlaySource.Fallback) drawColor(canvas, bounds, clip, look.fallback, fillAlpha)
         if (look.noise > 0f) drawGrain(canvas, bounds, clip, look.noise, fillAlpha)
         if (source != UnderlaySource.Fallback) drawColor(canvas, bounds, clip, look.tint, fillAlpha)
     }
+
+    private fun hostColorsOf(look: UnderlayLook) = HostColors(look.progress.saturationOf(look.saturation), colorFilter)
 
     private fun drawColor(canvas: Canvas, bounds: Rect, clip: Path?, @ColorInt color: Int, alpha: Int) {
         fill.color = color

@@ -3,10 +3,9 @@
 package com.timkrest.underlay.snapshot
 
 import android.graphics.Canvas
-import android.graphics.ColorFilter
 import android.graphics.Rect
 
 internal interface HostImage {
 
-    fun draw(canvas: Canvas, area: Rect, colorFilter: ColorFilter?, alpha: Int)
+    fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int)
 }

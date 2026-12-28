@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.Insets
 import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
+import com.timkrest.underlay.snapshot.requireSaturation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -107,6 +108,12 @@ public class ViewUnderlay internal constructor(
         get() = drawable.look.noise
         set(value) {
             drawable.look = drawable.look.copy(noise = requireNoise(value))
+        }
+
+    public var saturation: Float
+        get() = drawable.look.saturation
+        set(value) {
+            drawable.look = drawable.look.copy(saturation = requireSaturation(value))
         }
 
     public var progress: Float

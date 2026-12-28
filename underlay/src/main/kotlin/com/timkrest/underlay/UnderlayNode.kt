@@ -8,7 +8,6 @@ import android.view.View
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ObserverModifierNode
@@ -94,7 +93,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             drawContext.canvas.nativeCanvas,
             bounds,
             controller,
-            UnderlayLook(element.tint.toArgb(), element.fallback.toArgb(), element.noise, progress),
+            element.lookAt(progress),
             clip?.path,
         )
         drawContent()

@@ -7,6 +7,16 @@ version.
 
 ## [Unreleased]
 
+### Added
+
+- `saturation` on `Modifier.blurredUnderlay` and `ViewUnderlay`: makes the host in a `Snapshot` more
+  or less colorful, so a photo keeps its color under a light tint. `SystemBlur` ignores it.
+
+### Changed
+
+- `Modifier.blurredUnderlay` takes `saturation` after `noise`: rebuild against this version, and name
+  the arguments that follow it.
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

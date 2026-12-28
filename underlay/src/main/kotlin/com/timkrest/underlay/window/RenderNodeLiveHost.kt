@@ -3,7 +3,6 @@
 package com.timkrest.underlay.window
 
 import android.graphics.Canvas
-import android.graphics.ColorFilter
 import android.graphics.Rect
 import android.graphics.RenderNode
 import android.os.Build
@@ -13,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.graphics.withMatrix
 import com.timkrest.underlay.blur.BlurredNode
 import com.timkrest.underlay.snapshot.CaptureScale
+import com.timkrest.underlay.snapshot.HostColors
 import com.timkrest.underlay.snapshot.LiveHost
 import kotlin.math.ceil
 
@@ -46,7 +46,7 @@ private class RenderNodeLiveHost(
         isStale = true
     }
 
-    override fun draw(canvas: Canvas, area: Rect, colorFilter: ColorFilter?, alpha: Int) {
+    override fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) {
         if (!canvas.isHardwareAccelerated) return
 
         val hostHasUndrawnChanges = decorView.isDirty
@@ -62,7 +62,7 @@ private class RenderNodeLiveHost(
             blurredHost.record(regionUnderOverlay) { drawRenderNode(hostContent) }
         }
         isStale = false
-        blurredHost.setEffect(sigma, colorFilter)
+        blurredHost.setEffect(sigma, colors)
         canvas.withMatrix(toWindow) { blurredHost.draw(this, alpha) }
     }
 

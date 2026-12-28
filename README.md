@@ -67,7 +67,7 @@ with `FLAG_BLUR_BEHIND` on API 31+, with a blurred snapshot everywhere else. Com
   nothing in it marked.
 - The backdrop can [follow the screen behind](#state-and-refresh) as it scrolls or animates.
 - The blur can [follow a gesture](#following-a-gesture), such as predictive back.
-- The backdrop can take a [shape and a grain](#shape-and-grain), and
+- The backdrop can take a [shape, a grain and more or less color](#shape-grain-and-saturation), and
   [one element](#keeping-an-element-sharp) can stay sharp.
 - "Reduce blur effects" and `FLAG_SECURE` are respected.
 
@@ -130,13 +130,13 @@ Modifier.blurredUnderlay(24.dp, tint, fallback, progress = { 1f - offset.value /
 ```
 
 `progress`, from 0 to 1, scales the radius and the opacity of everything the underlay draws, so the
-blur follows a drag, predictive back or an enter animation. The lambda is read outside composition:
-a new value redraws the underlay and recomposes nothing. Values past either end are clamped, `NaN`
-counts as 0.
+blur follows a drag, predictive back or an enter animation. `saturation` moves with it, from 1 to its
+own value. The lambda is read outside composition: a new value redraws the underlay and recomposes
+nothing. Values past either end are clamped, `NaN` counts as 0.
 
 Below API 31 the CPU blurs each radius, and the blur may trail the finger by a frame or two.
 
-## Shape and grain
+## Shape, grain and saturation
 
 ```kotlin
 Modifier.blurredUnderlay(16.dp, tint, fallback, shape = RoundedCornerShape(28.dp), noise = 0.05f)
@@ -159,6 +159,16 @@ A Compose `Dialog` with default `DialogProperties` sizes its window to the compo
 
 `noise` draws a fixed grain under the tint on every source, from 0, none, to 1, grain only. A value
 outside that range throws.
+
+```kotlin
+Modifier.blurredUnderlay(16.dp, Color.White.copy(alpha = 0.55f), fallback, saturation = 1.8f)
+```
+
+`saturation` sets how colorful the host is in a `Snapshot`: 0 is gray, 1, the default, leaves it as
+it is, and more than 1 brings back the color a light `tint` washes out. The tint, the grain and
+`fallback` don't change. The system blur can't change colors, so `saturation` has no effect under
+`SystemBlur` and doesn't move the underlay to `Snapshot`. A value that is negative or not finite
+throws.
 
 ## Keeping an element sharp
 
@@ -203,7 +213,8 @@ The call returns a `ViewUnderlay`:
 
 - `source` and `refresh()` work as in Compose. `source` is null while the view is detached, and
   `onSourceChange` never fires before `blurredUnderlay` returns.
-- `blurRadius`, `tint`, `fallback`, `liveSnapshot`, `noise` and `progress` can be set at any time.
+- `blurRadius`, `tint`, `fallback`, `liveSnapshot`, `noise`, `saturation` and `progress` can be set
+  at any time.
 - `cornerRadius`, in pixels, stands in for `shape`. For `SystemBlur` under it a View `Dialog` also
   needs `overlayWindow = dialog.window`; a window that doesn't hold the view is ignored. A
   `PopupWindow` with a `cornerRadius` always uses `Snapshot`.
