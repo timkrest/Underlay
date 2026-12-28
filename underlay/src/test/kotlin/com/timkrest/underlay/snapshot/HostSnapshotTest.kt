@@ -5,7 +5,6 @@ package com.timkrest.underlay.snapshot
 import com.timkrest.underlay.UnderlaySource
 import com.timkrest.underlay.testing.BlurredImage
 import com.timkrest.underlay.testing.FakeHostCapture
-import com.timkrest.underlay.testing.FakeImage
 import com.timkrest.underlay.testing.FakeSnapshotBlur
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -68,11 +67,12 @@ class HostSnapshotTest {
     @Test
     fun `captures asked during one run once after it`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
-        repeat(3) { snapshot.captureWhenIdle(SIGMA) }
+        repeat(3) { snapshot.capture(SIGMA) }
         assertEquals(1, host.requests.size, "one capture in flight at a time")
 
-        host.landNext()
-        assertEquals(2, host.requests.size, "the waiting draws are captured together, once")
+        val landed = host.landNext()
+        assertSame(landed, assertIs<BlurredImage>(snapshot.image).capture, "asking on every frame would never show a thing")
+        assertEquals(2, host.requests.size, "the waiting captures run together, once")
 
         host.landNext()
         assertEquals(2, host.requests.size)
@@ -81,36 +81,11 @@ class HostSnapshotTest {
     @Test
     fun `a capture asked during a failing one still runs`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
-        snapshot.captureWhenIdle(SIGMA)
+        snapshot.capture(SIGMA)
 
         host.fail()
 
         assertEquals(2, host.requests.size)
-    }
-
-    @Test
-    fun `a host draw over a host just turned secure reports nothing until the next check`() = withSnapshot { snapshot ->
-        snapshot.capture(SIGMA)
-        host.landNext()
-        host.access = HostAccess.Forbidden
-
-        snapshot.captureWhenIdle(SIGMA)
-        assertEquals(UnderlaySource.Snapshot, reports.last(), "an overlay removed from this report would crash the host's draw")
-
-        snapshot.recheckHost()
-        assertEquals(UnderlaySource.Fallback, reports.last())
-    }
-
-    @Test
-    fun `an explicit capture drops the one in flight`() = withSnapshot { snapshot ->
-        snapshot.capture(SIGMA)
-        val stale = host.requests.single()
-
-        snapshot.capture(SIGMA)
-        stale.complete(CaptureResult.Captured(FakeImage("stale")))
-        val fresh = host.landNext()
-
-        assertSame(fresh, assertIs<BlurredImage>(snapshot.image).capture)
     }
 
     @Test
@@ -183,7 +158,7 @@ class HostSnapshotTest {
     }
 
     @Test
-    fun `a capture asked from a change report replaces the work reporting it`() = withSnapshot { snapshot ->
+    fun `a capture asked from a change report runs after the work reporting it`() = withSnapshot { snapshot ->
         blur.runsOutOfMemory = true
         snapshot.capture(SIGMA)
         host.landNext()
@@ -192,7 +167,7 @@ class HostSnapshotTest {
 
         snapshot.reblur(OTHER_SIGMA)
 
-        assertEquals(listOf(SIGMA), blur.sigmas, "the replaced work went on")
+        assertEquals(listOf(SIGMA, OTHER_SIGMA), blur.sigmas)
         assertEquals(2, host.requests.size)
     }
 
@@ -203,7 +178,7 @@ class HostSnapshotTest {
         blur.isSuspending = true
 
         snapshot.reblur(OTHER_SIGMA)
-        snapshot.captureWhenIdle(OTHER_SIGMA)
+        snapshot.capture(OTHER_SIGMA)
         blur.finishPending()
 
         assertEquals(2, host.requests.size)
@@ -231,7 +206,7 @@ class HostSnapshotTest {
     fun `discard forgets a failure`() = withSnapshot { snapshot ->
         snapshot.capture(SIGMA)
         host.fail()
-        snapshot.captureWhenIdle(SIGMA)
+        snapshot.capture(SIGMA)
 
         snapshot.discard()
         assertEquals(UnderlaySource.Pending, snapshot.source)

@@ -50,22 +50,16 @@ internal class HostSnapshot(
         this.sigma = sigma
         isCaptureWanted = true
         when (host.access) {
-            HostAccess.Open -> startCapturing()
+            HostAccess.Open -> if (!isBusy) startWork { captureWhileWanted() }
             HostAccess.Hidden -> Unit
             HostAccess.Forbidden -> conceal()
         }
     }
 
-    fun captureWhenIdle(sigma: Float) {
-        this.sigma = sigma
-        isCaptureWanted = true
-        if (!isBusy && host.access == HostAccess.Open) startCapturing()
-    }
-
     fun recheckHost() {
         when {
             host.access == HostAccess.Forbidden -> conceal()
-            isCaptureWanted && !isBusy -> capture(sigma)
+            isCaptureWanted -> capture(sigma)
         }
     }
 
@@ -74,7 +68,7 @@ internal class HostSnapshot(
         if (isBusy || isPictureUpToDate()) return
 
         val captured = unblurred ?: return
-        replaceWork {
+        startWork {
             blurUntilCaughtUp(captured)
             captureWhileWanted()
         }
@@ -98,15 +92,12 @@ internal class HostSnapshot(
         if (!wasMissing) onChange()
     }
 
-    private fun startCapturing() = replaceWork { captureWhileWanted() }
-
     private fun isPictureUpToDate(): Boolean = (picture as? Picture.Blurred)?.sigma == sigma
 
-    private fun replaceWork(block: suspend () -> Unit) {
-        work?.cancel()
-        val replacement = scope.launch(start = CoroutineStart.LAZY) { block() }
-        work = replacement
-        replacement.start()
+    private fun startWork(block: suspend () -> Unit) {
+        val started = scope.launch(start = CoroutineStart.LAZY) { block() }
+        work = started
+        started.start()
     }
 
     private suspend fun captureWhileWanted() {

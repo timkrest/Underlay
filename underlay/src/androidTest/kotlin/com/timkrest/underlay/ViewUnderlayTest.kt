@@ -204,6 +204,18 @@ class ViewUnderlayTest {
     }
 
     @Test
+    fun aRefreshOnEveryFrameKeepsUpWithTheHost() {
+        systemBlur.switchOff()
+        val content = showInDialog()
+        awaitBackdropOf(HOST, content)
+
+        compose.onEveryFrame({ underlay.refresh() }) {
+            paintTheHostWindow(OTHER_HOST)
+            awaitBackdropOf(OTHER_HOST, content)
+        }
+    }
+
+    @Test
     fun goingLiveOverAStillHostShowsItAsItIsNow() {
         systemBlur.switchOff()
         val content = showInDialog()

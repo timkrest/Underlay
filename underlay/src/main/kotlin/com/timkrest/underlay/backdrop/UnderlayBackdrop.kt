@@ -70,7 +70,7 @@ internal class UnderlayBackdrop(
         this.isLive = isLive
         followHostDraws()
         recheckLiveHost()
-        if (isLive) catchUpWithHost()
+        if (isLive) recapture()
     }
 
     fun setMeasured(isMeasured: Boolean) {
@@ -157,13 +157,9 @@ internal class UnderlayBackdrop(
             liveHost?.recordIfMissing()
             onLiveHostDrawn()
         } else {
-            catchUpWithHost()
+            recapture()
         }
         onHostDrawn()
-    }
-
-    private fun catchUpWithHost() {
-        if (isOnCapture) snapshot?.captureWhenIdle(radius.snapshotSigma)
     }
 
     private fun onSnapshotChange() {

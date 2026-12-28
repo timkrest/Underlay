@@ -9,6 +9,7 @@ version.
 
 ### Fixed
 
+- A `refresh()` on every frame froze the `Snapshot` until the calls stopped.
 - An overlay with `liveSnapshot` dismissed from an `OnDrawListener` of the host crashed the app.
 
 ## [0.10.0] - 2026-12-28
