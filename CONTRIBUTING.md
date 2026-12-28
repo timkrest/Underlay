@@ -48,7 +48,7 @@ The sample app: `./gradlew :sample:installDebug`.
 - Add an entry under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a caller would
   notice.
 
-Contributions fall under the [CLA](CLA.md). A bot asks you to sign it on your first pull request.
+By submitting a contribution you accept the [CLA](CLA.md).
 
 ## Releasing
 

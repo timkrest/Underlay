@@ -74,14 +74,3 @@ The project owner is under no obligation to accept or include any Contribution.
 
 You agree to notify the project owner of any facts or circumstances of which You become aware that
 would make these representations inaccurate in any respect.
-
-## Signing
-
-Comment on your pull request with exactly:
-
-```
-I have read the CLA Document and I hereby sign the CLA
-```
-
-Your signature is recorded in `.github/cla-signatures.json` in this repository and covers all your
-future contributions.
