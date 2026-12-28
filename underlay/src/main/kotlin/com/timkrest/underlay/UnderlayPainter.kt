@@ -5,7 +5,6 @@ package com.timkrest.underlay
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
-import android.graphics.Rect
 import androidx.annotation.ColorInt
 import com.timkrest.underlay.blur.OPAQUE
 import com.timkrest.underlay.snapshot.HostColors
@@ -23,43 +22,36 @@ internal class UnderlayPainter {
         grain?.colorFilter = colorFilter
     }
 
-    fun draw(
-        canvas: Canvas,
-        bounds: Rect,
-        controller: UnderlayController?,
-        look: UnderlayLook,
-        clip: UnderlayClip,
-        alpha: Int = OPAQUE,
-    ) {
+    fun draw(canvas: Canvas, controller: UnderlayController?, look: UnderlayLook, clip: UnderlayClip, alpha: Int = OPAQUE) {
         val source = controller?.source ?: UnderlaySource.Fallback
         val fillAlpha = look.progress.alphaOf(alpha)
-        if (source == UnderlaySource.Snapshot) controller?.drawSnapshot(canvas, bounds, clip, hostColorsOf(look), alpha)
-        if (source == UnderlaySource.Fallback) drawColor(canvas, bounds, clip, look.fallback, fillAlpha)
-        if (look.noise > 0f) drawGrain(canvas, bounds, clip, look.noise, fillAlpha)
-        if (source != UnderlaySource.Fallback) drawColor(canvas, bounds, clip, look.tint, fillAlpha)
+        if (source == UnderlaySource.Snapshot) controller?.drawSnapshot(canvas, clip, hostColorsOf(look), alpha)
+        if (source == UnderlaySource.Fallback) drawColor(canvas, clip, look.fallback, fillAlpha)
+        if (look.noise > 0f) drawGrain(canvas, clip, look.noise, fillAlpha)
+        if (source != UnderlaySource.Fallback) drawColor(canvas, clip, look.tint, fillAlpha)
     }
 
     private fun hostColorsOf(look: UnderlayLook) = HostColors(look.progress.saturationOf(look.saturation), colorFilter)
 
-    private fun drawColor(canvas: Canvas, bounds: Rect, clip: UnderlayClip, @ColorInt color: Int, alpha: Int) {
+    private fun drawColor(canvas: Canvas, clip: UnderlayClip, @ColorInt color: Int, alpha: Int) {
         fill.color = color
         fill.alpha = fill.alpha * alpha / OPAQUE
         fill.isAntiAlias = clip is UnderlayClip.Outlined
-        canvas.drawArea(bounds, clip, fill)
+        canvas.drawArea(clip, fill)
     }
 
-    private fun drawGrain(canvas: Canvas, bounds: Rect, clip: UnderlayClip, noise: Float, alpha: Int) {
+    private fun drawGrain(canvas: Canvas, clip: UnderlayClip, noise: Float, alpha: Int) {
         val grain = grain ?: Grain.paint().also {
             it.colorFilter = colorFilter
             grain = it
         }
         grain.alpha = (noise * alpha).roundToInt()
-        canvas.drawArea(bounds, clip, grain)
+        canvas.drawArea(clip, grain)
     }
 
-    private fun Canvas.drawArea(bounds: Rect, clip: UnderlayClip, paint: Paint) {
+    private fun Canvas.drawArea(clip: UnderlayClip, paint: Paint) {
         when (clip) {
-            is UnderlayClip.Bounds -> drawRect(bounds, paint)
+            is UnderlayClip.Bounds -> drawRect(clip.bounds, paint)
             is UnderlayClip.Outlined -> drawPath(clip.path, paint)
         }
     }

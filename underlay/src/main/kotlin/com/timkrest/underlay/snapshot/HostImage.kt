@@ -12,5 +12,5 @@ internal interface HostImage {
 
 internal interface GpuHostImage : HostImage {
 
-    fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, edgeSigma: Float)
+    fun drawForTheEdge(canvas: Canvas, area: Rect, effect: HostEffect)
 }

@@ -11,7 +11,9 @@ import android.graphics.drawable.Drawable
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.graphics.withTranslation
 import com.timkrest.underlay.blur.OPAQUE
+import kotlin.properties.Delegates
 
 internal class UnderlayDrawable(
     private val previousBackground: Drawable?,
@@ -19,45 +21,26 @@ internal class UnderlayDrawable(
 ) : Drawable() {
 
     private val painter = UnderlayPainter()
-    private var drawableAlpha = OPAQUE
-
-    var controller: UnderlayController? = null
-        set(value) {
-            field = value
-            invalidateSelf()
-        }
-
-    var look: UnderlayLook = look
-        set(value) {
-            field = value
-            invalidateSelf()
-        }
-
-    var shape: RoundedRectangle? = null
-        set(value) {
-            field = value
-            invalidateSelf()
-        }
-
-    var cutout: UnderlayCutout? = null
-        set(value) {
-            field = value
-            invalidateSelf()
-        }
-
     private val clips = UnderlayClipCache()
+    private var drawableAlpha by redrawing(OPAQUE)
+
+    var controller: UnderlayController? by redrawing(null)
+    var look: UnderlayLook by redrawing(look)
+    var shape: RoundedRectangle? by redrawing(null)
+    var cutout: UnderlayCutout? by redrawing(null)
 
     fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip =
-        clips.clipFor(shape, size, PIXELS, LayoutDirection.Ltr, cutout)
+        clips.clipFor(shape, ShapeFrame(size, PIXELS, LayoutDirection.Ltr), cutout)
 
     override fun draw(canvas: Canvas) {
         val clip = clipFor(IntSize(bounds.width(), bounds.height()), controller?.cutoutToDraw())
-        painter.draw(canvas, bounds, controller, look, clip, drawableAlpha)
+        canvas.withTranslation(bounds.left.toFloat(), bounds.top.toFloat()) {
+            painter.draw(this, controller, look, clip, drawableAlpha)
+        }
     }
 
     override fun setAlpha(alpha: Int) {
         drawableAlpha = alpha
-        invalidateSelf()
     }
 
     override fun getAlpha(): Int = drawableAlpha
@@ -95,6 +78,8 @@ internal class UnderlayDrawable(
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    private fun <T> redrawing(initial: T) = Delegates.observable(initial) { _, _, _ -> invalidateSelf() }
 
     private companion object {
         val PIXELS = Density(1f)

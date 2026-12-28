@@ -12,16 +12,14 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.withScale
 import com.timkrest.underlay.snapshot.CaptureScale
-import com.timkrest.underlay.snapshot.HostColors
+import com.timkrest.underlay.snapshot.HostEffect
 
 @RequiresApi(Build.VERSION_CODES.S)
 internal class BlurredNode(name: String) {
 
-    private data class Effect(val sigma: Float, val colors: HostColors)
-
     private val node = RenderNode(name)
     private var content: Any? = null
-    private var effectOfContent: Effect? = null
+    private var effectOfContent: HostEffect? = null
 
     fun recordIfNew(content: Any, region: Rect, drawContent: RecordingCanvas.() -> Unit) {
         if (content == this.content && isRecordedOver(region)) return
@@ -36,12 +34,11 @@ internal class BlurredNode(name: String) {
         effectOfContent = null
     }
 
-    fun setEffect(sigma: Float, colors: HostColors) {
-        val effect = Effect(sigma, colors)
+    fun setEffect(effect: HostEffect) {
         if (effect == effectOfContent) return
 
         effectOfContent = effect
-        node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colors))
+        node.setRenderEffect(effect.toRenderEffect())
     }
 
     fun draw(canvas: Canvas, alpha: Int) = canvas.drawAtHostScale(node, alpha)
@@ -65,7 +62,8 @@ internal fun Canvas.drawAtHostScale(node: RenderNode, alpha: Int) {
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
-private fun renderEffectOf(radiusPx: Float, colors: HostColors): RenderEffect? {
+private fun HostEffect.toRenderEffect(): RenderEffect? {
+    val radiusPx = platformRadiusForSigma(sigma)
     val blur = if (radiusPx > 0f) RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP) else null
 
     return colors.filtersInOrder().fold(blur) { input, filter ->

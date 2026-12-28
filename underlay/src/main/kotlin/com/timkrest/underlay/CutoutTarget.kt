@@ -4,7 +4,6 @@ package com.timkrest.underlay
 
 import android.view.View
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
@@ -15,8 +14,8 @@ import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.toSize
 import com.timkrest.underlay.window.mapped
 import com.timkrest.underlay.window.matrixToScreen
 import com.timkrest.underlay.window.visibleBoundsOnScreen
@@ -32,10 +31,9 @@ internal class ViewCutoutTarget(private val view: View) : CutoutTarget {
         val density = Density(view.resources.displayMetrics.density)
         val isRtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+        val frame = ShapeFrame(IntSize(view.width, view.height), density, layoutDirection)
 
-        val size = Size(view.width.toFloat(), view.height.toFloat())
-
-        return CutoutPlacement.orNull(shape, size, view.matrixToScreen(), visible, density, layoutDirection)
+        return CutoutPlacement.orNull(shape, frame, view.matrixToScreen(), visible)
     }
 }
 
@@ -70,13 +68,8 @@ internal class ComposeCutoutTarget(private var cutout: UnderlayCutout) :
         val unclippedPart = coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = true)
         val visible = view.matrixToScreen().mapped(unclippedPart).intersect(visibleView)
 
-        return CutoutPlacement.orNull(
-            shape,
-            coordinates.size.toSize(),
-            coordinates.matrixToScreen(view),
-            visible,
-            requireDensity(),
-            requireLayoutDirection(),
-        )
+        val frame = ShapeFrame(coordinates.size, requireDensity(), requireLayoutDirection())
+
+        return CutoutPlacement.orNull(shape, frame, coordinates.matrixToScreen(view), visible)
     }
 }

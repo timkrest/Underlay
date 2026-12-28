@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.timkrest.underlay.snapshot.GpuHostImage
 import com.timkrest.underlay.snapshot.HostColors
+import com.timkrest.underlay.snapshot.HostEffect
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.SnapshotBlur
 import com.timkrest.underlay.snapshot.paintUntouchedByForceDark
@@ -36,15 +37,15 @@ internal class BlurOnGpu : SnapshotBlur {
         override fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) {
             if (!canvas.isHardwareAccelerated) return onSoftwareCanvas.draw(canvas, area, colors, alpha)
 
-            drawBlurred(blurredCapture, sigma, canvas, colors, alpha)
+            drawBlurred(canvas, blurredCapture, HostEffect(sigma, colors), alpha)
         }
 
-        override fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, edgeSigma: Float) =
-            drawBlurred(edgeOfCapture, edgeSigma, canvas, colors, OPAQUE)
+        override fun drawForTheEdge(canvas: Canvas, area: Rect, effect: HostEffect) =
+            drawBlurred(canvas, edgeOfCapture, effect, OPAQUE)
 
-        private fun drawBlurred(node: BlurredNode, sigma: Float, canvas: Canvas, colors: HostColors, alpha: Int) {
+        private fun drawBlurred(canvas: Canvas, node: BlurredNode, effect: HostEffect, alpha: Int) {
             node.recordIfNew(capture, region) { drawRect(region, capture.paintUntouchedByForceDark()) }
-            node.setEffect(sigma, colors)
+            node.setEffect(effect)
             node.draw(canvas, alpha)
         }
     }

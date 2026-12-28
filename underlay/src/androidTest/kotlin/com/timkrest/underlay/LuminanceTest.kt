@@ -126,6 +126,24 @@ class LuminanceTest {
     }
 
     @Test
+    fun aViewUnderlayRemovedByItsSourceListenerReportsNothing() {
+        var isRemoved = false
+        compose.runOnUiThread {
+            lateinit var underlay: ViewUnderlay
+            underlay = View(compose.activity).also(compose.activity::setContentView)
+                .blurredUnderlay(BLUR_PX, Color.Transparent.toArgb(), FALLBACK.toArgb()) {
+                    underlay.remove()
+                    isRemoved = true
+                }
+            underlay.onLuminanceChange = ViewUnderlay.OnLuminanceChangeListener { luminances += it }
+        }
+
+        compose.awaitOrFail({ "the source was not reported" }) { isRemoved }
+
+        assertEquals(emptyList(), compose.runOnIdle { luminances.toList() })
+    }
+
+    @Test
     fun theFallbackReportsItsOwnColor() {
         showOverlay({ content -> content() })
 

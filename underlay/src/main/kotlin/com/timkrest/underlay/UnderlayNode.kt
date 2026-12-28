@@ -3,7 +3,7 @@
 package com.timkrest.underlay
 
 import android.content.res.Configuration
-import android.graphics.Rect
+import android.graphics.Matrix
 import android.view.View
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -31,7 +31,6 @@ internal class UnderlayNode(private var element: UnderlayElement) :
     ObserverModifierNode {
 
     private val painter = UnderlayPainter()
-    private val bounds = Rect()
     private var ownerView: View? = null
     private val ownerAttachListener = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(attached: View) {
@@ -46,6 +45,31 @@ internal class UnderlayNode(private var element: UnderlayElement) :
     private var refreshes = 0
     private var progress = UnderlayProgress.Complete
     private val clips = UnderlayClipCache()
+    private val owner = object : UnderlayOwner {
+
+        override val look: UnderlayLook get() = element.style.lookAt(progress, requireDensity())
+
+        override val cutout: UnderlayCutout? get() = element.style.cutout
+
+        override fun shapeClip(): UnderlayClip = clipFor(requireLayoutCoordinates().size, cutout = null)
+
+        override fun matrixToScreen(): Matrix = requireLayoutCoordinates().matrixToScreen(requireView())
+
+        override fun onSourceChange(source: UnderlaySource) {
+            if (!isAttached) return
+
+            element.state?.report(this@UnderlayNode, source)
+            element.onSourceChange?.invoke(source)
+        }
+
+        override fun onLuminanceChange(luminance: Float) {
+            if (isAttached) element.onLuminanceChange?.invoke(luminance)
+        }
+
+        override fun redraw() {
+            if (isAttached) invalidateDraw()
+        }
+    }
 
     override val shouldAutoInvalidate: Boolean get() = false
 
@@ -84,37 +108,19 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             refreshes = element.refreshes
         }
         if (previous.state !== element.state || previous.progress !== element.progress) followObservedState()
-        if (!element.paintsLike(previous)) invalidateDraw()
+        if (previous.style != element.style) invalidateDraw()
     }
 
     override fun ContentDrawScope.draw() {
-        bounds.set(0, 0, size.width.roundToInt(), size.height.roundToInt())
-        val clip = clipFor(IntSize(bounds.width(), bounds.height()), controller?.cutoutToDraw())
-        painter.draw(
-            drawContext.canvas.nativeCanvas,
-            bounds,
-            controller,
-            look(),
-            clip,
-        )
+        val clip = clipFor(IntSize(size.width.roundToInt(), size.height.roundToInt()), controller?.cutoutToDraw())
+        painter.draw(drawContext.canvas.nativeCanvas, controller, owner.look, clip)
         drawContent()
     }
 
     private fun bind(view: View) {
         if (controller != null) return
 
-        val controller = UnderlayController(
-            view = view,
-            ownWindow = null,
-            scope = coroutineScope,
-            matrixToScreen = { requireLayoutCoordinates().matrixToScreen(view) },
-            shapeClip = { clipFor(requireLayoutCoordinates().size, cutout = null) },
-            cutout = { element.cutout },
-            look = ::look,
-            onSourceChange = ::onSourceReported,
-            onLuminanceChange = ::onLuminanceReported,
-            onRedraw = ::redraw,
-        )
+        val controller = UnderlayController(view, ownWindow = null, coroutineScope, owner)
         this.controller = controller
         controller.start(blurRadiusInPx(), element.liveSnapshot, progress)
         controller.setMeasured(element.isMeasured)
@@ -126,10 +132,8 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         element.state?.withdraw(this)
     }
 
-    private fun look(): UnderlayLook = element.lookAt(progress, requireDensity())
-
     private fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip =
-        clips.clipFor(element.shape, size, requireDensity(), requireLayoutDirection(), cutout)
+        clips.clipFor(element.style.shape, ShapeFrame(size, requireDensity(), requireLayoutDirection()), cutout)
 
     private fun followObservedState() {
         val previousConfiguration = configuration
@@ -145,19 +149,4 @@ internal class UnderlayNode(private var element: UnderlayElement) :
     }
 
     private fun blurRadiusInPx(): BlurRadius = BlurRadius.ofPx(with(requireDensity()) { element.blurRadius.toPx() })
-
-    private fun onSourceReported(source: UnderlaySource) {
-        if (!isAttached) return
-
-        element.state?.report(this, source)
-        element.onSourceChange?.invoke(source)
-    }
-
-    private fun onLuminanceReported(luminance: Float) {
-        if (isAttached) element.onLuminanceChange?.invoke(luminance)
-    }
-
-    private fun redraw() {
-        if (isAttached) invalidateDraw()
-    }
 }

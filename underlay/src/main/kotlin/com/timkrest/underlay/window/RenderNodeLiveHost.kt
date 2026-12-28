@@ -15,6 +15,7 @@ import com.timkrest.underlay.blur.OPAQUE
 import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.GpuHostImage
 import com.timkrest.underlay.snapshot.HostColors
+import com.timkrest.underlay.snapshot.HostEffect
 import com.timkrest.underlay.snapshot.LiveHost
 import kotlin.math.ceil
 
@@ -54,11 +55,11 @@ private class RenderNodeLiveHost(
         if (!canvas.isHardwareAccelerated) return
 
         catchUpWithHost()
-        drawBlurred(blurredHost, sigma, canvas, area, colors, alpha)
+        drawBlurred(canvas, area, blurredHost, HostEffect(sigma, colors), alpha)
     }
 
-    override fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, edgeSigma: Float) =
-        drawBlurred(edgeOfHost, edgeSigma, canvas, area, colors, OPAQUE)
+    override fun drawForTheEdge(canvas: Canvas, area: Rect, effect: HostEffect) =
+        drawBlurred(canvas, area, edgeOfHost, effect, OPAQUE)
 
     override fun recordIfMissing() {
         if (hasRecordedWholeHost()) return
@@ -73,14 +74,14 @@ private class RenderNodeLiveHost(
         hostContent.discardDisplayList()
     }
 
-    private fun drawBlurred(node: BlurredNode, sigma: Float, canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) {
+    private fun drawBlurred(canvas: Canvas, area: Rect, node: BlurredNode, effect: HostEffect, alpha: Int) {
         val toWindow = decorView.matrixToScreen().fromScreenTo(decorView)
         val fromWindow = toWindow.inverseOrNull() ?: return
-        val region = regionUnder(fromWindow.mappedOut(area), sigma)
+        val region = regionUnder(fromWindow.mappedOut(area), effect.sigma)
         if (!hostContent.hasDisplayList() || region.isEmpty) return
 
         node.recordIfNew(hostFrame, region) { drawRenderNode(hostContent) }
-        node.setEffect(sigma, colors)
+        node.setEffect(effect)
         canvas.withMatrix(toWindow) { node.draw(this, alpha) }
     }
 

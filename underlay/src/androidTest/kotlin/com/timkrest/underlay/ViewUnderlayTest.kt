@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import android.app.Dialog
+import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -23,6 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.get
 import androidx.core.view.doOnAttach
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
@@ -227,6 +230,22 @@ class ViewUnderlayTest {
         compose.awaitOrFail({ "the new tint never showed" }) {
             screenshot().colorAt(content.centerOnScreen()).matches(HOST.tinted(OTHER_TINT))
         }
+    }
+
+    @Test
+    fun theUnderlayFillsTheBoundsItsBackgroundIsGiven() {
+        val fallback = Color.Red.toArgb()
+        val drawn = compose.runOnUiThread {
+            val view = View(compose.activity)
+            view.blurredUnderlay(blurRadius = 0f, tint = Color.Transparent.toArgb(), fallback = fallback)
+            createBitmap(4, 4).also {
+                view.background.setBounds(2, 2, 4, 4)
+                view.background.draw(Canvas(it))
+            }
+        }
+
+        assertEquals(Color.Transparent.toArgb(), drawn[1, 1])
+        assertEquals(fallback, drawn[3, 3])
     }
 
     @Test

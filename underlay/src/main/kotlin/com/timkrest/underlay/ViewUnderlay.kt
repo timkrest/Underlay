@@ -4,6 +4,7 @@
 
 package com.timkrest.underlay
 
+import android.graphics.Matrix
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewTreeObserver
@@ -18,6 +19,7 @@ import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.edge.edgeLookOrNull
 import com.timkrest.underlay.snapshot.requireSaturation
+import com.timkrest.underlay.window.matrixToScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -65,6 +67,7 @@ public class ViewUnderlay internal constructor(
 
     private val previousBackground = view.background
     private val drawable = UnderlayDrawable(previousBackground, UnderlayLook(tint, fallback))
+    private var look by drawable::look
     private var attachment: Attachment = Attachment.Detached
         set(value) {
             field = value
@@ -76,6 +79,26 @@ public class ViewUnderlay internal constructor(
         override fun onViewAttachedToWindow(attached: View) = bind()
 
         override fun onViewDetachedFromWindow(detached: View) = unbind()
+    }
+    private val owner = object : UnderlayOwner {
+
+        override val look: UnderlayLook get() = drawable.look
+
+        override val cutout: UnderlayCutout? get() = drawable.cutout
+
+        override fun shapeClip(): UnderlayClip = drawable.clipFor(IntSize(view.width, view.height), cutout = null)
+
+        override fun matrixToScreen(): Matrix = view.matrixToScreen()
+
+        override fun onSourceChange(source: UnderlaySource) {
+            onSourceChange?.onSourceChange(source)
+        }
+
+        override fun onLuminanceChange(luminance: Float) {
+            onLuminanceChange?.onLuminanceChange(luminance)
+        }
+
+        override fun redraw() = drawable.invalidateSelf()
     }
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
         if (view.background !== drawable) remove()
@@ -91,16 +114,16 @@ public class ViewUnderlay internal constructor(
 
     @get:ColorInt
     public var tint: Int
-        get() = drawable.look.tint
+        get() = look.tint
         set(@ColorInt value) {
-            drawable.look = drawable.look.copy(tint = value)
+            look = look.copy(tint = value)
         }
 
     @get:ColorInt
     public var fallback: Int
-        get() = drawable.look.fallback
+        get() = look.fallback
         set(@ColorInt value) {
-            drawable.look = drawable.look.copy(fallback = value)
+            look = look.copy(fallback = value)
         }
 
     public var liveSnapshot: Boolean = liveSnapshot
@@ -117,22 +140,22 @@ public class ViewUnderlay internal constructor(
         }
 
     public var noise: Float
-        get() = drawable.look.noise
+        get() = look.noise
         set(value) {
-            drawable.look = drawable.look.copy(noise = requireNoise(value))
+            look = look.copy(noise = requireNoise(value))
         }
 
     public var saturation: Float
-        get() = drawable.look.saturation
+        get() = look.saturation
         set(value) {
-            drawable.look = drawable.look.copy(saturation = requireSaturation(value))
+            look = look.copy(saturation = requireSaturation(value))
         }
 
     public var progress: Float
-        get() = drawable.look.progress.fraction
+        get() = look.progress.fraction
         set(value) {
             val progress = UnderlayProgress.of(value)
-            drawable.look = drawable.look.copy(progress = progress)
+            look = look.copy(progress = progress)
             controller?.setProgress(progress)
         }
 
@@ -170,11 +193,11 @@ public class ViewUnderlay internal constructor(
             refractionPx = requireEdgeLength("refraction", refraction),
             blurRadiusPx = requireEdgeLength("blurRadius", blurRadius),
         )
-        drawable.look = drawable.look.copy(edge = edge)
+        look = look.copy(edge = edge)
     }
 
     public fun removeEdge() {
-        drawable.look = drawable.look.copy(edge = null)
+        look = look.copy(edge = null)
     }
 
     public fun refresh() {
@@ -196,20 +219,10 @@ public class ViewUnderlay internal constructor(
         if (view.background !== drawable) return remove()
 
         val scope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
-        val controller = UnderlayController(
-            view = view,
-            ownWindow = overlayWindow,
-            scope = scope,
-            shapeClip = { drawable.clipFor(IntSize(view.width, view.height), cutout = null) },
-            cutout = { drawable.cutout },
-            look = { drawable.look },
-            onSourceChange = { source -> onSourceChange?.onSourceChange(source) },
-            onLuminanceChange = { luminance -> onLuminanceChange?.onLuminanceChange(luminance) },
-            onRedraw = drawable::invalidateSelf,
-        )
+        val controller = UnderlayController(view, overlayWindow, scope, owner)
         attachment = Attachment.Bound(scope, controller)
         view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
-        controller.start(BlurRadius.ofPx(blurRadius), liveSnapshot, drawable.look.progress)
+        controller.start(BlurRadius.ofPx(blurRadius), liveSnapshot, look.progress)
         controller.setMeasured(onLuminanceChange != null)
     }
 

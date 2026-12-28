@@ -29,32 +29,48 @@ public fun Modifier.blurredUnderlay(
 ): Modifier = this then
     UnderlayElement(
         blurRadius = blurRadius,
-        tint = tint,
-        fallback = fallback,
         liveSnapshot = liveSnapshot,
-        state = state,
-        shape = shape,
-        noise = requireNoise(noise),
-        saturation = requireSaturation(saturation),
-        edge = edge,
+        style = UnderlayStyle(
+            tint = tint,
+            fallback = fallback,
+            shape = shape,
+            noise = requireNoise(noise),
+            saturation = requireSaturation(saturation),
+            edge = edge,
+            cutout = cutout,
+        ),
         progress = progress,
-        cutout = cutout,
+        state = state,
         onLuminanceChange = onLuminanceChange,
         onSourceChange = onSourceChange,
     )
 
-internal data class UnderlayElement(
-    val blurRadius: Dp,
+internal data class UnderlayStyle(
     val tint: Color,
     val fallback: Color,
-    val liveSnapshot: Boolean,
-    val state: UnderlayState?,
     val shape: Shape?,
     val noise: Float,
     val saturation: Float,
     val edge: UnderlayEdge?,
-    val progress: (() -> Float)?,
     val cutout: UnderlayCutout?,
+) {
+
+    fun lookAt(progress: UnderlayProgress, density: Density): UnderlayLook = UnderlayLook(
+        tint = tint.toArgb(),
+        fallback = fallback.toArgb(),
+        noise = noise,
+        saturation = saturation,
+        edge = edge?.lookIn(density),
+        progress = progress,
+    )
+}
+
+internal data class UnderlayElement(
+    val blurRadius: Dp,
+    val liveSnapshot: Boolean,
+    val style: UnderlayStyle,
+    val progress: (() -> Float)?,
+    val state: UnderlayState?,
     val onLuminanceChange: ((Float) -> Unit)?,
     val onSourceChange: ((UnderlaySource) -> Unit)?,
 ) : ModifierNodeElement<UnderlayNode>() {
@@ -67,36 +83,18 @@ internal data class UnderlayElement(
 
     override fun update(node: UnderlayNode) = node.update(this)
 
-    fun lookAt(progress: UnderlayProgress, density: Density): UnderlayLook = UnderlayLook(
-        tint = tint.toArgb(),
-        fallback = fallback.toArgb(),
-        noise = noise,
-        saturation = saturation,
-        edge = edge?.lookIn(density),
-        progress = progress,
-    )
-
-    fun paintsLike(other: UnderlayElement): Boolean =
-        tint == other.tint &&
-            fallback == other.fallback &&
-            shape == other.shape &&
-            noise == other.noise &&
-            saturation == other.saturation &&
-            edge == other.edge &&
-            cutout === other.cutout
-
     override fun InspectorInfo.inspectableProperties() {
         name = "blurredUnderlay"
         properties["blurRadius"] = blurRadius
-        properties["tint"] = tint
-        properties["fallback"] = fallback
+        properties["tint"] = style.tint
+        properties["fallback"] = style.fallback
         properties["liveSnapshot"] = liveSnapshot
         properties["state"] = state
-        properties["shape"] = shape
-        properties["noise"] = noise
-        properties["saturation"] = saturation
-        properties["edge"] = edge
+        properties["shape"] = style.shape
+        properties["noise"] = style.noise
+        properties["saturation"] = style.saturation
+        properties["edge"] = style.edge
         properties["progress"] = progress
-        properties["cutout"] = cutout
+        properties["cutout"] = style.cutout
     }
 }

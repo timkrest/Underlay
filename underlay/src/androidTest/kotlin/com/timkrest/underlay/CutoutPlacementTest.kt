@@ -4,10 +4,11 @@ package com.timkrest.underlay
 
 import android.graphics.Matrix
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toIntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,7 +44,7 @@ class CutoutPlacementTest {
 
     @Test
     fun anEmptyTargetHasNoPlacement() {
-        assertNull(placement(visibleArea = SCREEN, size = Size(0f, TARGET.height)))
+        assertNull(placement(visibleArea = SCREEN, size = IntSize(0, TARGET.height.toInt())))
     }
 
     @Test
@@ -71,9 +72,10 @@ class CutoutPlacementTest {
 
     private fun placement(
         visibleArea: Rect,
-        size: Size = TARGET.size,
+        size: IntSize = TARGET.size.toIntSize(),
         matrix: Matrix = translation(TARGET.left, TARGET.top),
-    ): CutoutPlacement? = CutoutPlacement.orNull(RectangleShape, size, matrix, visibleArea, Density(2f), LayoutDirection.Ltr)
+    ): CutoutPlacement? =
+        CutoutPlacement.orNull(RectangleShape, ShapeFrame(size, Density(2f), LayoutDirection.Ltr), matrix, visibleArea)
 
     private fun translation(x: Float, y: Float): Matrix = Matrix().apply { setTranslate(x, y) }
 

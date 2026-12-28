@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import android.graphics.Path
+import android.graphics.Rect
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -25,6 +26,8 @@ internal sealed interface UnderlayClip {
 
     val size: IntSize
 
+    val bounds: Rect get() = Rect(0, 0, size.width, size.height)
+
     val corners: CornerRadii?
 
     data class Bounds(override val size: IntSize) : UnderlayClip {
@@ -36,28 +39,16 @@ internal sealed interface UnderlayClip {
 
 internal class UnderlayClipCache {
 
-    private data class Inputs(
-        val shape: Shape,
-        val size: IntSize,
-        val density: Density,
-        val layoutDirection: LayoutDirection,
-        val cutout: CutoutPlacement?,
-    )
+    private data class Inputs(val shape: Shape, val frame: ShapeFrame, val cutout: CutoutPlacement?)
 
     private var inputs: Inputs? = null
     private var clip: UnderlayClip = UnderlayClip.Bounds(IntSize.Zero)
     private var hasReadState = false
 
-    fun clipFor(
-        shape: Shape?,
-        size: IntSize,
-        density: Density,
-        layoutDirection: LayoutDirection,
-        cutout: CutoutPlacement?,
-    ): UnderlayClip {
-        if (shape == null && cutout == null) return UnderlayClip.Bounds(size)
+    fun clipFor(shape: Shape?, frame: ShapeFrame, cutout: CutoutPlacement?): UnderlayClip {
+        if (shape == null && cutout == null) return UnderlayClip.Bounds(frame.size)
 
-        val inputs = Inputs(shape ?: RectangleShape, size, density, layoutDirection, cutout)
+        val inputs = Inputs(shape ?: RectangleShape, frame, cutout)
         if (inputs == this.inputs && !hasReadState) return clip
 
         this.inputs = inputs
@@ -66,11 +57,11 @@ internal class UnderlayClipCache {
     }
 
     private fun Inputs.toClip(): UnderlayClip {
-        val outline = shape.createOutline(size.toSize(), layoutDirection, density)
+        val outline = frame.outlineOf(shape)
         val path = outline.toPath()
         if (cutout != null) path.op(cutout.toPath(), Path.Op.DIFFERENCE)
 
-        return UnderlayClip.Outlined(path, size, outline.cornerRadiiOver(size.toSize()))
+        return UnderlayClip.Outlined(path, frame.size, outline.cornerRadiiOver(frame.size.toSize()))
     }
 }
 
@@ -81,7 +72,7 @@ internal data class RoundedRectangle(val cornerRadiusPx: Float) : Shape {
 }
 
 private fun CutoutPlacement.toPath(): Path {
-    val path = shape.createOutline(size, layoutDirection, density).toPath()
+    val path = frame.outlineOf(shape).toPath()
     path.transform(matrix)
     if (visible != bounds) path.op(Outline.Rectangle(visible).toPath(), Path.Op.INTERSECT)
 
