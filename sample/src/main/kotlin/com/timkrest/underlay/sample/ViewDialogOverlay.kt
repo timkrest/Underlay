@@ -2,68 +2,67 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.sample
 
-import android.app.Dialog
 import android.content.Context
 import android.os.Build
-import android.view.View
-import android.view.ViewGroup
+import android.view.Gravity
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
-import androidx.compose.material3.MaterialTheme
+import android.widget.FrameLayout
+import androidx.activity.ComponentDialog
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
-import com.timkrest.underlay.UnderlayEdge
 import com.timkrest.underlay.UnderlaySource
 import com.timkrest.underlay.ViewUnderlay
+import com.timkrest.underlay.blurredUnderlay
 
 @Composable
-internal fun ViewDialogOverlay(
-    blurRadius: Dp,
-    liveSnapshot: Boolean,
-    grain: Boolean,
-    vivid: Boolean,
-    edge: Boolean,
-    source: UnderlaySource?,
-    onSourceChange: (UnderlaySource?) -> Unit,
-    onBlurRadiusChange: (Dp) -> Unit,
-    onShuffle: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun ViewDialogOverlay(state: SampleState, onIntent: (SampleIntent) -> Unit) {
     val context = LocalContext.current
-    val fallback = MaterialTheme.colorScheme.surface.toArgb()
-    val currentOnSourceChange by rememberUpdatedState(onSourceChange)
-    val currentOnBlurRadiusChange by rememberUpdatedState(onBlurRadiusChange)
-    val currentOnShuffle by rememberUpdatedState(onShuffle)
-    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val density = LocalDensity.current
+    val glass = LocalGlass.current
+    val composition = rememberCompositionContext()
+    val currentState by rememberUpdatedState(state)
+    val currentOnIntent by rememberUpdatedState(onIntent)
+    var source by remember { mutableStateOf<UnderlaySource?>(null) }
+    var luminance by remember { mutableStateOf<Float?>(null) }
 
-    val card = remember(context) {
-        ViewDialogCard(
-            context = context,
-            blurRadius = blurRadius,
-            fallback = fallback,
-            onSourceChange = { currentOnSourceChange(it) },
-            onBlurRadiusChange = { currentOnBlurRadiusChange(it) },
-            onShuffle = { currentOnShuffle() },
-            onClose = { currentOnDismiss() },
-        )
+    val dialog = remember(context) {
+        ViewDialog(context, glass, onSourceChange = { source = it }, onLuminanceChange = { luminance = it }).apply {
+            content.setParentCompositionContext(composition)
+            content.setContent {
+                OverlayCard(
+                    kind = HostedKind.ViewDialog,
+                    state = currentState,
+                    source = source,
+                    luminance = luminance,
+                    onIntent = { intent ->
+                        currentOnIntent(intent)
+                        if (intent == SampleIntent.Shuffle) underlay.refresh()
+                    },
+                    modifier = Modifier.width(cardWidth()),
+                )
+            }
+            setOnDismissListener { currentOnIntent(SampleIntent.Close) }
+        }
     }
-    val dialog = remember(card) { fullScreenDialog(context, card.root, onDismiss = { currentOnDismiss() }) }
 
-    SideEffect {
-        card.underlay.blurRadius = context.toPx(blurRadius).toFloat()
-        card.underlay.liveSnapshot = liveSnapshot
-        card.underlay.noise = grainNoise(grain)
-        card.underlay.saturation = vividSaturation(vivid)
-        card.underlay.showEdge(context, isShown = edge)
-        card.source = source
-    }
+    SideEffect { dialog.underlay.show(state.settings, density) }
 
     DisposableEffect(dialog) {
         dialog.show()
@@ -74,28 +73,54 @@ internal fun ViewDialogOverlay(
     }
 }
 
-private fun ViewUnderlay.showEdge(context: Context, isShown: Boolean) {
-    if (!isShown) return removeEdge()
+private class ViewDialog(
+    context: Context,
+    glass: Glass,
+    onSourceChange: ViewUnderlay.OnSourceChangeListener,
+    onLuminanceChange: ViewUnderlay.OnLuminanceChangeListener,
+) : ComponentDialog(context, R.style.Theme_Sample_ViewDialog) {
 
-    val edge = UnderlayEdge()
-    setEdge(
-        width = context.toPx(edge.width).toFloat(),
-        refraction = context.toPx(edge.refraction).toFloat(),
-        blurRadius = context.toPx(edge.blurRadius).toFloat(),
-    )
-}
+    val content = ComposeView(context)
 
-private fun fullScreenDialog(context: Context, content: View, onDismiss: () -> Unit) =
-    Dialog(context, R.style.Theme_Sample_ViewDialog).apply {
-        setContentView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        window?.let { window ->
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+    private val card = FrameLayout(context).apply {
+        isClickable = true
+        addView(content)
+    }
+
+    val underlay: ViewUnderlay = card.blurredUnderlay(
+        blurRadius = 0f,
+        tint = glass.tint.toArgb(),
+        fallback = glass.fallback.toArgb(),
+        onSourceChange = onSourceChange,
+    ).also { it.onLuminanceChange = onLuminanceChange }
+
+    init {
+        val root = FrameLayout(context).apply {
+            fitsSystemWindows = true
+            setOnClickListener { cancel() }
+            addView(card, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        }
+        setContentView(root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        window?.apply {
+            WindowCompat.setDecorFitsSystemWindows(this, false)
+            showSystemBarIconsOver(glass.isLight)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isNavigationBarContrastEnforced = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                window.attributes = window.attributes.apply {
+                attributes = attributes.apply {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
             }
         }
-        setOnDismissListener { onDismiss() }
     }
+}
+
+private fun ViewUnderlay.show(settings: UnderlaySettings, density: Density) = with(density) {
+    blurRadius = settings.blurRadius.toPx()
+    cornerRadius = CARD_CORNER.toPx()
+    liveSnapshot = LookToggle.Live in settings
+    noise = settings.noise
+    saturation = settings.saturation
+
+    val edge = settings.edge
+    if (edge == null) removeEdge() else setEdge(edge.width.toPx(), edge.refraction.toPx(), edge.blurRadius.toPx())
+}

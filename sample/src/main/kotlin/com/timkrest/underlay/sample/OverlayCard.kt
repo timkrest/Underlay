@@ -6,19 +6,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -26,56 +35,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.timkrest.underlay.UnderlayCutout
-import com.timkrest.underlay.UnderlayEdge
 import com.timkrest.underlay.UnderlaySource
-import com.timkrest.underlay.UnderlayState
-import com.timkrest.underlay.blurredUnderlay
+import java.util.Locale
 import kotlin.math.roundToInt
 
-internal val CARD_FILL = Color.White.copy(alpha = 0.08f)
 internal val CARD_CORNER = 28.dp
-internal val CARD_PADDING = 24.dp
-internal val CARD_SPACING = 12.dp
 internal val CARD_SHAPE = RoundedCornerShape(CARD_CORNER)
-internal val CARD_MAX_WIDTH = 340.dp
 internal val CARD_MARGIN = 20.dp
-private const val DISABLED_ALPHA = 0.38f
-private const val GRAIN_NOISE = 0.06f
-private const val VIVID_SATURATION = 1.8f
-
-internal fun grainNoise(grain: Boolean): Float = if (grain) GRAIN_NOISE else 0f
-
-internal fun vividSaturation(vivid: Boolean): Float = if (vivid) VIVID_SATURATION else 1f
-
-@Composable
-internal fun Modifier.sampleUnderlay(
-    blurRadius: Dp,
-    liveSnapshot: Boolean,
-    grain: Boolean = false,
-    vivid: Boolean = false,
-    edge: Boolean = false,
-    state: UnderlayState? = null,
-    shape: Shape? = null,
-    progress: (() -> Float)? = null,
-    cutout: UnderlayCutout? = null,
-    onLuminanceChange: ((Float) -> Unit)? = null,
-    onSourceChange: ((UnderlaySource) -> Unit)? = null,
-): Modifier = blurredUnderlay(
-    blurRadius = blurRadius,
-    tint = LocalGlass.current.tint,
-    fallback = MaterialTheme.colorScheme.surface,
-    liveSnapshot = liveSnapshot,
-    state = state,
-    shape = shape,
-    noise = grainNoise(grain),
-    saturation = vividSaturation(vivid),
-    edge = if (edge) UnderlayEdge() else null,
-    progress = progress,
-    cutout = cutout,
-    onLuminanceChange = onLuminanceChange,
-    onSourceChange = onSourceChange,
-)
+internal val CARD_PADDING = PaddingValues(20.dp)
+private val CARD_MAX_WIDTH = 360.dp
+private val CARD_SPACING = 12.dp
 
 @Composable
 internal fun cardWidth(): Dp {
@@ -86,110 +55,193 @@ internal fun cardWidth(): Dp {
 @Composable
 internal fun OverlayCard(
     kind: OverlayKind,
+    state: SampleState,
     source: UnderlaySource?,
-    blurRadius: Dp,
-    onBlurRadiusChange: (Dp) -> Unit,
-    onShuffle: () -> Unit,
-    onClose: () -> Unit,
+    luminance: Float?,
+    onIntent: (SampleIntent) -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = CARD_SHAPE,
+    contentPadding: PaddingValues = CARD_PADDING,
+    header: @Composable ColumnScope.() -> Unit = { },
 ) {
-    Column(
-        modifier = Modifier
-            .clip(shape)
-            .then(modifier)
-            .border(1.dp, LocalGlass.current.border, shape)
-            .padding(CARD_PADDING),
-        verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
-    ) {
-        CardHeader(kind = kind, source = source)
-        BlurControl(blurRadius = blurRadius, onBlurRadiusChange = onBlurRadiusChange)
-        CardActions(
-            shuffleEnabled = kind.hasHostWindow,
-            onShuffle = onShuffle,
-            onClose = onClose,
-            modifier = Modifier.align(Alignment.End),
-        )
+    ReadableGlass(luminance) {
+        Column(
+            modifier = modifier
+                .clip(shape)
+                .border(1.dp, LocalGlass.current.border, shape)
+                .padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
+        ) {
+            header()
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
+            ) {
+                CardHeader(kind = kind, source = source, luminance = luminance)
+                BlurControl(
+                    blurRadius = state.settings.blurRadius,
+                    enabled = source != UnderlaySource.Fallback,
+                    onBlurRadiusChange = { onIntent(SampleIntent.ChangeBlurRadius(it)) },
+                )
+                LookToggles(kind = kind, source = source, settings = state.settings, onFlip = { onIntent(SampleIntent.Flip(it)) })
+                if (source == UnderlaySource.SystemBlur) Caption("The system blur is always live and keeps the colors as they are.")
+            }
+            CardActions(
+                canShuffle = state.canShuffle,
+                onShuffle = { onIntent(SampleIntent.Shuffle) },
+                onClose = { onIntent(SampleIntent.Close) },
+            )
+        }
     }
 }
 
 @Composable
-private fun CardHeader(kind: OverlayKind, source: UnderlaySource?) {
-    Text(
-        text = kind.windows.uppercase(),
-        color = LocalGlass.current.secondaryText,
-        style = MaterialTheme.typography.labelSmall,
-    )
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = kind.label,
-            color = LocalGlass.current.text,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
-        )
-        UnderlaySourceBadge(source)
+private fun CardHeader(kind: OverlayKind, source: UnderlaySource?, luminance: Float?, modifier: Modifier = Modifier) {
+    val glass = LocalGlass.current
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = kind.label,
+                color = glass.ink,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            UnderlaySourceBadge(source)
+        }
+        Text(text = kind.explanation, color = glass.secondaryInk, style = MaterialTheme.typography.bodyMedium)
+        if (luminance != null) Caption("Luminance ${String.format(Locale.ROOT, "%.2f", luminance)}")
     }
+}
+
+@Composable
+private fun Caption(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = kind.explanation,
-        color = LocalGlass.current.secondaryText,
-        style = MaterialTheme.typography.bodyMedium,
+        text = text,
+        modifier = modifier,
+        color = LocalGlass.current.secondaryInk,
+        style = MaterialTheme.typography.labelMedium,
     )
 }
 
 @Composable
-private fun BlurControl(blurRadius: Dp, onBlurRadiusChange: (Dp) -> Unit) {
+private fun BlurControl(blurRadius: Dp, enabled: Boolean, onBlurRadiusChange: (Dp) -> Unit, modifier: Modifier = Modifier) {
+    val glass = LocalGlass.current
+
     Row(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BlurRadiusSlider(
-            blurRadius = blurRadius,
-            onBlurRadiusChange = onBlurRadiusChange,
+        Slider(
+            value = blurRadius.value,
+            onValueChange = { onBlurRadiusChange(it.dp) },
             modifier = Modifier.weight(1f),
+            enabled = enabled,
+            valueRange = 0f..MAX_BLUR_RADIUS.value,
+            colors = SliderDefaults.colors(
+                thumbColor = glass.ink,
+                activeTrackColor = glass.ink,
+                inactiveTrackColor = glass.control,
+                disabledThumbColor = glass.disabledInk,
+                disabledActiveTrackColor = glass.disabledInk,
+                disabledInactiveTrackColor = glass.control,
+            ),
         )
         Text(
-            text = "${blurRadius.value.roundToInt()} dp",
-            color = LocalGlass.current.text,
+            text = "Blur ${blurRadius.value.roundToInt()}",
+            color = if (enabled) glass.ink else glass.disabledInk,
             style = MaterialTheme.typography.labelLarge,
         )
     }
 }
 
 @Composable
-private fun CardActions(shuffleEnabled: Boolean, onShuffle: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = ButtonDefaults.textButtonColors(
-        contentColor = LocalGlass.current.text,
-        disabledContentColor = LocalGlass.current.text.copy(alpha = DISABLED_ALPHA),
+private fun LookToggles(
+    kind: OverlayKind,
+    source: UnderlaySource?,
+    settings: UnderlaySettings,
+    onFlip: (LookToggle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val glass = LocalGlass.current
+    val colors = FilterChipDefaults.filterChipColors(
+        containerColor = glass.control,
+        labelColor = glass.ink,
+        disabledContainerColor = glass.disabledControl,
+        disabledLabelColor = glass.disabledInk,
+        selectedContainerColor = glass.ink,
+        selectedLabelColor = glass.onInk,
+        disabledSelectedContainerColor = glass.control,
     )
 
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton(onClick = onShuffle, enabled = shuffleEnabled, colors = colors) {
-            Text(text = "Shuffle feed")
-        }
-        TextButton(onClick = onClose, colors = colors) {
-            Text(text = "Close")
+    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (toggle in LookToggle.entries) {
+            FilterChip(
+                selected = toggle in settings,
+                onClick = { onFlip(toggle) },
+                label = { Text(text = toggle.name, maxLines = 1) },
+                enabled = toggle.changes(kind, source),
+                shape = CircleShape,
+                border = null,
+                colors = colors,
+            )
         }
     }
 }
 
+@Composable
+private fun CardActions(canShuffle: Boolean, onShuffle: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val glass = LocalGlass.current
+
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (canShuffle) {
+            Button(
+                onClick = onShuffle,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = glass.control, contentColor = glass.ink),
+            ) {
+                Text(text = "Shuffle", maxLines = 1)
+            }
+        }
+        Button(
+            onClick = onClose,
+            modifier = Modifier.weight(1f),
+            colors = ButtonDefaults.buttonColors(containerColor = glass.ink, contentColor = glass.onInk),
+        ) {
+            Text(text = "Close", maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun PreviewCard(state: SampleState, source: UnderlaySource, modifier: Modifier = Modifier) {
+    OverlayCard(
+        kind = HostedKind.PopupWindow,
+        state = state,
+        source = source,
+        luminance = null,
+        onIntent = { },
+        modifier = modifier
+            .width(CARD_MAX_WIDTH)
+            .background(LocalGlass.current.fallback),
+    )
+}
+
 @Preview
 @Composable
-private fun OverlayCardPreview() {
-    SampleTheme {
-        OverlayCard(
-            kind = HostedKind.DialogWindow,
-            source = UnderlaySource.Snapshot,
-            blurRadius = DEFAULT_BLUR_RADIUS,
-            onBlurRadiusChange = { },
-            onShuffle = { },
-            onClose = { },
-            modifier = Modifier
-                .width(CARD_MAX_WIDTH)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        )
-    }
+private fun DarkOverlayCardPreview() {
+    SampleTheme { PreviewCard(state = SampleState(openKind = HostedKind.PopupWindow), source = UnderlaySource.Snapshot) }
+}
+
+@Preview
+@Composable
+private fun LightOverlayCardPreview() {
+    SampleTheme(isLight = true) { PreviewCard(state = SampleState(page = SamplePage.Article), source = UnderlaySource.SystemBlur) }
 }

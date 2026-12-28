@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.sample
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -10,80 +9,80 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.timkrest.underlay.rememberUnderlayState
 
 class TranslucentOverlayActivity : ComponentActivity() {
 
+    private val viewModel: SampleViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val isLight = viewModel.state.value.page.isLight
         enableEdgeToEdge()
-        val initialBlurRadius = intent.getFloatExtra(EXTRA_BLUR_RADIUS, DEFAULT_BLUR_RADIUS.value)
+        window.showSystemBarIconsOver(isLight)
 
         setContent {
-            SampleTheme {
-                var blurRadiusDp by rememberSaveable { mutableFloatStateOf(initialBlurRadius) }
+            val state by viewModel.state.collectAsStateWithLifecycle()
 
-                SideEffect { setResult(RESULT_OK, Intent().putExtra(EXTRA_BLUR_RADIUS, blurRadiusDp)) }
-                TranslucentOverlay(
-                    blurRadius = blurRadiusDp.dp,
-                    onBlurRadiusChange = { radius -> blurRadiusDp = radius.value },
-                    onClose = ::finish,
-                )
-            }
+            SampleTheme(isLight = isLight) { TranslucentOverlay(state = state, onIntent = ::accept) }
         }
     }
 
-    object Contract : ActivityResultContract<Dp, Dp?>() {
+    override fun finish() {
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_SETTINGS, viewModel.state.value.settings))
+        super.finish()
+    }
 
-        override fun createIntent(context: Context, input: Dp): Intent =
-            Intent(context, TranslucentOverlayActivity::class.java).putExtra(EXTRA_BLUR_RADIUS, input.value)
+    private fun accept(intent: SampleIntent) {
+        if (intent == SampleIntent.Close) finish() else viewModel.accept(intent)
+    }
 
-        override fun parseResult(resultCode: Int, intent: Intent?): Dp? =
-            intent?.takeIf { resultCode == Activity.RESULT_OK && it.hasExtra(EXTRA_BLUR_RADIUS) }
-                ?.getFloatExtra(EXTRA_BLUR_RADIUS, DEFAULT_BLUR_RADIUS.value)
-                ?.dp
+    internal object Contract : ActivityResultContract<SampleState, UnderlaySettings?>() {
+
+        override fun createIntent(context: Context, input: SampleState): Intent =
+            Intent(context, TranslucentOverlayActivity::class.java).putExtra(SampleViewModel.STATE, input)
+
+        override fun parseResult(resultCode: Int, intent: Intent?): UnderlaySettings? =
+            intent?.let { IntentCompat.getSerializableExtra(it, EXTRA_SETTINGS, UnderlaySettings::class.java) }
     }
 
     private companion object {
-        const val EXTRA_BLUR_RADIUS = "blurRadiusDp"
+        const val EXTRA_SETTINGS = "settings"
     }
 }
 
 @Composable
-private fun TranslucentOverlay(blurRadius: Dp, onBlurRadiusChange: (Dp) -> Unit, onClose: () -> Unit) {
-    val underlayState = rememberUnderlayState()
+private fun TranslucentOverlay(state: SampleState, onIntent: (SampleIntent) -> Unit, modifier: Modifier = Modifier) {
+    val underlay = rememberUnderlayState()
+    var luminance by remember { mutableStateOf<Float?>(null) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(interactionSource = null, indication = null, onClick = onClose),
-        contentAlignment = Alignment.Center,
-    ) {
+    ModalArea(onDismiss = { onIntent(SampleIntent.Close) }, modifier = modifier) {
         OverlayCard(
             kind = OverlayKind.TranslucentActivity,
-            source = underlayState.source,
-            blurRadius = blurRadius,
-            onBlurRadiusChange = onBlurRadiusChange,
-            onShuffle = { },
-            onClose = onClose,
+            state = state,
+            source = underlay.source,
+            luminance = luminance,
+            onIntent = onIntent,
             modifier = Modifier
                 .width(cardWidth())
-                .sampleUnderlay(blurRadius = blurRadius, liveSnapshot = false, state = underlayState)
-                .clickable(interactionSource = null, indication = null, onClick = {}),
+                .clip(CARD_SHAPE)
+                .sampleUnderlay(
+                    settings = state.settings,
+                    glass = LocalGlass.current,
+                    state = underlay,
+                    onLuminanceChange = { luminance = it },
+                ),
         )
     }
 }

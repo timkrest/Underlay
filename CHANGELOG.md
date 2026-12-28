@@ -23,6 +23,8 @@ version.
 
 - `Modifier.blurredUnderlay` takes `saturation` and `edge` after `noise`, and `onLuminanceChange`
   before `onSourceChange`: rebuild against this version, and name the arguments that follow them.
+- `:sample` has a new look: every setting is in the card of the open overlay, the colors follow the
+  page, and the text reads over any backdrop.
 
 ## [0.9.0] - 2026-12-25
 

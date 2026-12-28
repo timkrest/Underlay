@@ -3,7 +3,6 @@
 package com.timkrest.underlay.sample
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,28 +17,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.timkrest.underlay.UnderlaySource
 
-internal const val BADGE_FILL_ALPHA = 0.18f
-internal const val BADGE_BORDER_ALPHA = 0.35f
-private val IDLE_COLOR = Color(0xFF9AA3AF)
-
 @Composable
-internal fun UnderlaySourceBadge(
-    source: UnderlaySource?,
-    modifier: Modifier = Modifier,
-    placeholder: String = "Resolving",
-) {
-    val color = source.indicatorColor()
-
+internal fun UnderlaySourceBadge(source: UnderlaySource?, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(color.copy(alpha = BADGE_FILL_ALPHA))
-            .border(1.dp, color.copy(alpha = BADGE_BORDER_ALPHA), CircleShape)
+            .background(LocalGlass.current.control)
             .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -48,30 +35,29 @@ internal fun UnderlaySourceBadge(
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(color),
+                .background(source.indicatorColor()),
         )
         Text(
-            text = source?.description() ?: placeholder,
-            color = LocalGlass.current.text,
+            text = source.description(),
+            color = LocalGlass.current.ink,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
             maxLines = 1,
         )
     }
 }
 
-internal fun UnderlaySource.description(): String = when (this) {
+private fun UnderlaySource?.description(): String = when (this) {
     UnderlaySource.SystemBlur -> "System blur"
     UnderlaySource.Snapshot -> "Snapshot"
-    UnderlaySource.Pending -> "Capturing"
     UnderlaySource.Fallback -> "Fallback"
+    UnderlaySource.Pending, null -> "Capturing"
 }
 
-internal fun UnderlaySource?.indicatorColor(): Color = when (this) {
-    UnderlaySource.SystemBlur -> Color(0xFF7BE495)
-    UnderlaySource.Snapshot -> Color(0xFFFFD166)
-    UnderlaySource.Fallback -> Color(0xFFFF8A80)
-    UnderlaySource.Pending, null -> IDLE_COLOR
+private fun UnderlaySource?.indicatorColor(): Color = when (this) {
+    UnderlaySource.SystemBlur -> Color(0xFF30C463)
+    UnderlaySource.Snapshot -> Color(0xFFF5A300)
+    UnderlaySource.Fallback -> Color(0xFFFF5A4F)
+    UnderlaySource.Pending, null -> Color(0xFF8E97A3)
 }
 
 @Preview
@@ -85,7 +71,6 @@ private fun UnderlaySourceBadgePreview() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (source in UnderlaySource.entries) UnderlaySourceBadge(source)
-            UnderlaySourceBadge(source = null, placeholder = "No overlay")
         }
     }
 }

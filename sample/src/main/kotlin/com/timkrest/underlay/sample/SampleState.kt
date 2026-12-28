@@ -3,54 +3,29 @@
 package com.timkrest.underlay.sample
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.timkrest.underlay.UnderlaySource
+import java.io.Serializable
 
 @Immutable
 internal data class SampleState(
-    val blurRadius: Dp = DEFAULT_BLUR_RADIUS,
-    val openKind: OverlayKind? = null,
-    val liveSnapshot: Boolean = false,
-    val grain: Boolean = false,
     val page: SamplePage = SamplePage.Feed,
-    val vivid: Boolean = false,
-    val edge: Boolean = false,
-    val backdropShift: Int = 0,
-    val overlaySource: UnderlaySource? = null,
-) {
+    val settings: UnderlaySettings = UnderlaySettings(),
+    val openKind: OverlayKind? = null,
+    val shuffles: Int = 0,
+) : Serializable {
 
-    val hidesDock: Boolean
-        get() = page != SamplePage.Feed && openKind is HostedKind && openKind != HostedKind.Spotlight
+    val showsDock: Boolean
+        get() = openKind == null || openKind == HostedKind.Spotlight
 
-    companion object {
+    val canShuffle: Boolean
+        get() = page == SamplePage.Feed && openKind?.hasHostWindow == true
+}
 
-        val Saver = listSaver<SampleState, Any>(
-            save = { state ->
-                listOf(
-                    state.blurRadius.value,
-                    OverlayKind.entries.indexOf(state.openKind),
-                    state.liveSnapshot,
-                    state.backdropShift,
-                    state.grain,
-                    state.page.ordinal,
-                    state.vivid,
-                    state.edge,
-                )
-            },
-            restore = { saved ->
-                SampleState(
-                    blurRadius = (saved[0] as Float).dp,
-                    openKind = OverlayKind.entries.getOrNull(saved[1] as Int),
-                    liveSnapshot = saved[2] as Boolean,
-                    backdropShift = saved[3] as Int,
-                    grain = saved[4] as Boolean,
-                    page = SamplePage.entries[saved[5] as Int],
-                    vivid = saved[6] as Boolean,
-                    edge = saved[7] as Boolean,
-                )
-            },
-        )
-    }
+internal fun SampleState.reduce(intent: SampleIntent): SampleState = when (intent) {
+    is SampleIntent.ShowPage -> copy(page = intent.page)
+    is SampleIntent.Open -> copy(openKind = intent.kind)
+    is SampleIntent.ChangeBlurRadius -> copy(settings = settings.copy(blurRadius = intent.blurRadius))
+    is SampleIntent.Flip -> copy(settings = settings.flip(intent.toggle))
+    is SampleIntent.TakeSettings -> copy(settings = intent.settings)
+    SampleIntent.Shuffle -> copy(shuffles = shuffles + 1)
+    SampleIntent.Close -> copy(openKind = null)
 }

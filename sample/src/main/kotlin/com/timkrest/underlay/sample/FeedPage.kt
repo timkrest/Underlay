@@ -37,7 +37,7 @@ internal val FEED_GUTTER = 10.dp
 
 private const val CARD_COUNT = 36
 private const val HERO_EVERY = 9
-private val FEED_CARD_SHAPE = RoundedCornerShape(22.dp)
+internal val FEED_CARD_SHAPE = RoundedCornerShape(22.dp)
 private val CARD_RATIOS = listOf(1f, 0.78f, 1.25f, 0.9f, 1.1f)
 private val SCRIM = Brush.verticalGradient(
     0.45f to Color.Transparent,
@@ -63,8 +63,9 @@ private val CAPTIONS = listOf(
 )
 
 @Composable
-internal fun Backdrop(
+internal fun FeedPage(
     tiles: GradientTiles,
+    deviceInfo: String,
     contentPadding: PaddingValues,
     heroRatio: Float,
     modifier: Modifier = Modifier,
@@ -77,7 +78,7 @@ internal fun Backdrop(
         horizontalArrangement = Arrangement.spacedBy(FEED_GUTTER),
         verticalItemSpacing = FEED_GUTTER,
     ) {
-        item(span = StaggeredGridItemSpan.FullLine) { FeedHeader() }
+        item(span = StaggeredGridItemSpan.FullLine) { FeedHeader(deviceInfo) }
         items(
             count = CARD_COUNT,
             span = { index -> if (index.isHero()) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane },
@@ -88,8 +89,11 @@ internal fun Backdrop(
 }
 
 @Composable
-private fun FeedHeader() {
-    Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+private fun FeedHeader(deviceInfo: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text(
             text = "Underlay",
             style = MaterialTheme.typography.displaySmall,
@@ -101,15 +105,20 @@ private fun FeedHeader() {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            text = deviceInfo,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
-private fun FeedCard(index: Int, image: ImageBitmap, heroRatio: Float) {
+private fun FeedCard(index: Int, image: ImageBitmap, heroRatio: Float, modifier: Modifier = Modifier) {
     val (title, subtitle) = CAPTIONS[index % CAPTIONS.size]
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .aspectRatio(if (index.isHero()) heroRatio else CARD_RATIOS[index % CARD_RATIOS.size])
             .clip(FEED_CARD_SHAPE),
     ) {
@@ -164,10 +173,11 @@ private fun Int.isHero(): Boolean = this % HERO_EVERY == 0
 
 @Preview(heightDp = 520)
 @Composable
-private fun BackdropPreview() {
+private fun FeedPagePreview() {
     SampleTheme {
-        Backdrop(
+        FeedPage(
             tiles = remember { gradientTiles() },
+            deviceInfo = "API 34 · cross-window blur on",
             contentPadding = PaddingValues(FEED_GUTTER),
             heroRatio = 1.8f,
         )
