@@ -63,6 +63,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -154,7 +155,7 @@ class LiveUnderlayTest {
         awaitTheLiveHost()
         awaitBackdropOf(HOST)
 
-        onEveryFrame(square::invalidate) {
+        compose.onEveryFrame(square::invalidate) {
             SystemClock.sleep(SETTLE_MILLIS)
             compose.runOnUiThread { (square.parent as View).setBackgroundColor(Color.Green.toArgb()) }
             awaitBackdropOf(Color.Green)
@@ -180,7 +181,7 @@ class LiveUnderlayTest {
             SelfDrivenView(compose.activity) { if (isLayoutRequested) drawsBeforeLayout++ }.also(::showHostWith)
         }
 
-        onEveryFrame({
+        compose.onEveryFrame({
             animated.invalidate()
             animated.requestLayout()
         }) {
@@ -204,7 +205,7 @@ class LiveUnderlayTest {
         showInPopupWindow()
         awaitTheLiveHost()
 
-        onEveryFrame(square::invalidate) {
+        compose.onEveryFrame(square::invalidate) {
             awaitBackdropOf(HOST)
             SystemClock.sleep(SETTLE_MILLIS)
             val repainted = repaints.get()
@@ -350,6 +351,25 @@ class LiveUnderlayTest {
     }
 
     @Test
+    fun anOverlayDismissedFromTheHostsDrawLetsTheHostGoOn() {
+        val square = showViewHost()
+        showInPopupWindow()
+        awaitTheLiveHost()
+        val dismissed = CountDownLatch(1)
+        var failure: Throwable? = null
+        compose.runOnUiThread {
+            compose.activity.window.decorView.viewTreeObserver.addOnDrawListener {
+                if (dismissed.count > 0) failure = runCatching(dismiss).exceptionOrNull()
+                dismissed.countDown()
+            }
+            square.invalidate()
+        }
+
+        assertTrue(dismissed.await(MOVES_TIMEOUT_SECONDS, TimeUnit.SECONDS), "the host never drew")
+        assertNull(compose.runOnUiThread { failure }, "the overlay was not let go of")
+    }
+
+    @Test
     fun aHostWithASurfaceViewIsCaptured() = assertTheHostIsCapturedWith(::SurfaceView)
 
     @Test
@@ -466,22 +486,6 @@ class LiveUnderlayTest {
         awaitTheCapture()
         compose.awaitOrFail({ "no backdrop over a host with a surface, ${backdropState()}" }) {
             screenshot().colorAt(overlay.centerOnScreen()).matches(HOST.tinted(TINT))
-        }
-    }
-
-    private fun onEveryFrame(action: () -> Unit, assertion: () -> Unit) {
-        val choreographer = compose.runOnUiThread { Choreographer.getInstance() }
-        val redraw = object : Choreographer.FrameCallback {
-            override fun doFrame(frameTimeNanos: Long) {
-                action()
-                choreographer.postFrameCallback(this)
-            }
-        }
-        compose.runOnUiThread { choreographer.postFrameCallback(redraw) }
-        try {
-            assertion()
-        } finally {
-            compose.runOnUiThread { choreographer.removeFrameCallback(redraw) }
         }
     }
 

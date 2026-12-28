@@ -7,6 +7,10 @@ version.
 
 ## [Unreleased]
 
+### Fixed
+
+- An overlay with `liveSnapshot` dismissed from an `OnDrawListener` of the host crashed the app.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

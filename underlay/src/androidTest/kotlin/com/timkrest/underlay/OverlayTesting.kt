@@ -5,6 +5,7 @@ package com.timkrest.underlay
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -81,6 +82,22 @@ internal typealias ActivityComposeRule = AndroidComposeTestRule<ActivityScenario
 
 internal fun ActivityComposeRule.paintTheHostWindow(color: Color) = runOnUiThread {
     activity.window.setBackgroundDrawable(ColorDrawable(color.toArgb()))
+}
+
+internal fun ActivityComposeRule.onEveryFrame(action: () -> Unit, assertion: () -> Unit) {
+    val choreographer = runOnUiThread { Choreographer.getInstance() }
+    val repeated = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            action()
+            choreographer.postFrameCallback(this)
+        }
+    }
+    runOnUiThread { choreographer.postFrameCallback(repeated) }
+    try {
+        assertion()
+    } finally {
+        runOnUiThread { choreographer.removeFrameCallback(repeated) }
+    }
 }
 
 internal fun ActivityComposeRule.whileInTheBackground(action: () -> Unit) {

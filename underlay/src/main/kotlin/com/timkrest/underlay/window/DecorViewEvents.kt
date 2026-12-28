@@ -27,7 +27,7 @@ internal class DecorViewEvents(
     private val layoutListener = View.OnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
         onLayout(IntSize(right - left, bottom - top))
     }
-    private val drawListener = ViewTreeObserver.OnDrawListener { onDraw() }
+    private val drawListener = ViewTreeObserver.OnDrawListener { if (isFollowingDraws) onDraw() }
     private val preDrawListener = ViewTreeObserver.OnPreDrawListener {
         isContentScanStale = true
         onPreDraw()
@@ -56,16 +56,11 @@ internal class DecorViewEvents(
         }
 
     override fun followDraws(isFollowing: Boolean) {
-        if (isFollowing == isFollowingDraws) return
-
         isFollowingDraws = isFollowing
-        if (!decorView.isAttachedToWindow) return
-
-        val tree = decorView.viewTreeObserver
-        if (isFollowing) tree.addOnDrawListener(drawListener) else tree.removeOnDrawListener(drawListener)
     }
 
     override fun release() {
+        isFollowingDraws = false
         decorView.removeOnLayoutChangeListener(layoutListener)
         decorView.removeOnAttachStateChangeListener(attachListener)
         if (decorView.isAttachedToWindow) leaveWindowTree()
@@ -74,13 +69,17 @@ internal class DecorViewEvents(
     private fun joinWindowTree() {
         val tree = decorView.viewTreeObserver
         tree.addOnPreDrawListener(preDrawListener)
-        if (isFollowingDraws) tree.addOnDrawListener(drawListener)
+        tree.addOnDrawListener(drawListener)
     }
 
     private fun leaveWindowTree() {
         val tree = decorView.viewTreeObserver
         tree.removeOnPreDrawListener(preDrawListener)
-        if (isFollowingDraws) tree.removeOnDrawListener(drawListener)
+        afterTheDrawInProgress { tree.removeOnDrawListener(drawListener) }
+    }
+
+    private fun afterTheDrawInProgress(action: () -> Unit) {
+        decorView.post(action)
     }
 
     private fun onLayout(newSize: IntSize) {
