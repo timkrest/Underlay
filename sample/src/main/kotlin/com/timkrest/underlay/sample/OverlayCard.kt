@@ -118,7 +118,7 @@ private fun CardHeader(kind: OverlayKind, source: UnderlaySource?, luminance: Fl
             UnderlaySourceBadge(source)
         }
         Text(text = kind.explanation, color = glass.secondaryInk, style = MaterialTheme.typography.bodyMedium)
-        if (luminance != null) Caption("Luminance ${String.format(Locale.ROOT, "%.2f", luminance)}")
+        Caption("Luminance ${luminance?.let { String.format(Locale.ROOT, "%.2f", it) } ?: "unknown"}")
     }
 }
 

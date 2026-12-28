@@ -6,15 +6,19 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +38,7 @@ import com.timkrest.underlay.underlayCutout
 
 private const val HERO_RATIO = 1.8f
 private const val WIDE_HERO_RATIO = 3f
+private const val STATUS_BAR_PROTECTION_ALPHA = 0.85f
 private val DOCK_MARGIN = 12.dp
 private val RAIL_WIDTH = 280.dp
 
@@ -73,6 +78,7 @@ private fun PageWithOverlays(
             heroRatio = if (isWide) WIDE_HERO_RATIO else HERO_RATIO,
             contentPadding = WindowInsets.safeDrawing.asPaddingValues() + dockReserve + PaddingValues(FEED_GUTTER),
         )
+        StatusBarProtection(Modifier.align(Alignment.TopCenter))
         if (state.showsDock) {
             ControlDock(
                 page = state.page,
@@ -121,6 +127,16 @@ private fun Page(
         SamplePage.Article -> ArticlePage(contentPadding, modifier)
         SamplePage.Photo -> PhotoPage(contentPadding, modifier)
     }
+}
+
+@Composable
+private fun StatusBarProtection(modifier: Modifier = Modifier) {
+    Spacer(
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsTopHeight(WindowInsets.statusBars)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = STATUS_BAR_PROTECTION_ALPHA)),
+    )
 }
 
 @Composable
