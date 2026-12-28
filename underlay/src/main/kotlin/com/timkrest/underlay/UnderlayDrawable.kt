@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.timkrest.underlay.blur.OPAQUE
-import com.timkrest.underlay.edge.EdgeLook
 
 internal class UnderlayDrawable(
     private val previousBackground: Drawable?,
@@ -41,12 +40,6 @@ internal class UnderlayDrawable(
         }
 
     var cutout: UnderlayCutout? = null
-        set(value) {
-            field = value
-            invalidateSelf()
-        }
-
-    var edge: EdgeLook? = null
         set(value) {
             field = value
             invalidateSelf()

@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import androidx.annotation.ColorInt
+import com.timkrest.underlay.edge.EdgeLook
 import com.timkrest.underlay.snapshot.UNCHANGED_SATURATION
 
 internal data class UnderlayLook(
@@ -10,5 +11,6 @@ internal data class UnderlayLook(
     @get:ColorInt val fallback: Int,
     val noise: Float = 0f,
     val saturation: Float = UNCHANGED_SATURATION,
+    val edge: EdgeLook? = null,
     val progress: UnderlayProgress = UnderlayProgress.Complete,
 )

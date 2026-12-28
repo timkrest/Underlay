@@ -57,8 +57,8 @@ private class RenderNodeLiveHost(
         drawBlurred(blurredHost, sigma, canvas, area, colors, alpha)
     }
 
-    override fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, sigma: Float) =
-        drawBlurred(edgeOfHost, sigma, canvas, area, colors, OPAQUE)
+    override fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, edgeSigma: Float) =
+        drawBlurred(edgeOfHost, edgeSigma, canvas, area, colors, OPAQUE)
 
     override fun recordIfMissing() {
         if (hasRecordedWholeHost()) return
@@ -109,12 +109,7 @@ private class RenderNodeLiveHost(
 
     private fun regionUnder(areaInDecorView: Rect, sigma: Float): Rect {
         val reach = ceil(sigma * BLUR_REACH_IN_SIGMAS).toInt()
-        val region = Rect(
-            CaptureScale.snapshotFloor(areaInDecorView.left) - reach,
-            CaptureScale.snapshotFloor(areaInDecorView.top) - reach,
-            CaptureScale.snapshotCeil(areaInDecorView.right) + reach,
-            CaptureScale.snapshotCeil(areaInDecorView.bottom) + reach,
-        )
+        val region = CaptureScale.snapshotRegion(areaInDecorView).apply { inset(-reach, -reach) }
         val isOverHost = region.intersect(0, 0, hostContent.width, hostContent.height)
         return if (isOverHost) region else Rect()
     }

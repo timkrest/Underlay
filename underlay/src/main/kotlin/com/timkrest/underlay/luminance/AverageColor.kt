@@ -12,12 +12,7 @@ import com.timkrest.underlay.blur.OPAQUE
 import com.timkrest.underlay.snapshot.CaptureScale
 
 internal fun ImageBitmap.averageColorUnder(areaInHost: Rect): Color? {
-    val region = Rect(
-        CaptureScale.snapshotFloor(areaInHost.left),
-        CaptureScale.snapshotFloor(areaInHost.top),
-        CaptureScale.snapshotCeil(areaInHost.right),
-        CaptureScale.snapshotCeil(areaInHost.bottom),
-    )
+    val region = CaptureScale.snapshotRegion(areaInHost)
     if (!region.intersect(0, 0, width, height)) return null
 
     val pixels = IntArray(region.width() * region.height())

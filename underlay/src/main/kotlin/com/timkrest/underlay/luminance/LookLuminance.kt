@@ -14,14 +14,16 @@ private const val BLUE_IN_GRAY = 0.072f
 private const val AVERAGE_GRAIN = 0.5f
 
 internal fun UnderlayLook.luminanceOver(source: UnderlaySource, host: Color?): Float? {
-    val backdrop = when (source) {
-        UnderlaySource.SystemBlur -> host
-        UnderlaySource.Snapshot -> host?.saturated(saturation)
+    val shown = when (source) {
+        UnderlaySource.SystemBlur -> host?.let(::tinted)
+        UnderlaySource.Snapshot -> host?.saturated(saturation)?.let(::tinted)
         UnderlaySource.Pending -> null
-        UnderlaySource.Fallback -> return Color(fallback).grained(noise).luminance()
+        UnderlaySource.Fallback -> Color(fallback).grained(noise)
     }
-    return backdrop?.let { Color(tint).compositeOver(it.grained(noise)).luminance() }
+    return shown?.luminance()
 }
+
+private fun UnderlayLook.tinted(host: Color): Color = Color(tint).compositeOver(host.grained(noise))
 
 private fun Color.grained(noise: Float): Color =
     Color(AVERAGE_GRAIN, AVERAGE_GRAIN, AVERAGE_GRAIN, noise).compositeOver(this)

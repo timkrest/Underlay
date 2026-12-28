@@ -20,7 +20,7 @@ import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.backdrop.UnderlayBackdrop
 import com.timkrest.underlay.blur.bestSnapshotBlurFor
-import com.timkrest.underlay.edge.EdgeLook
+import com.timkrest.underlay.edge.RoundedEdge
 import com.timkrest.underlay.edge.edgeLensOrNull
 import com.timkrest.underlay.luminance.LuminanceMeter
 import com.timkrest.underlay.snapshot.GpuHostImage
@@ -52,7 +52,6 @@ internal class UnderlayController(
     private val matrixToScreen: () -> Matrix = view::matrixToScreen,
     private val shapeClip: () -> UnderlayClip,
     private val cutout: () -> UnderlayCutout?,
-    private val edge: () -> EdgeLook?,
     private val look: () -> UnderlayLook,
     private val onSourceChange: (UnderlaySource) -> Unit,
     private val onLuminanceChange: (Float) -> Unit,
@@ -126,8 +125,9 @@ internal class UnderlayController(
         canvas.withClip(area) {
             if (clip is UnderlayClip.Outlined) clipPath(clip.path)
             withMatrix(fromHost) { image.draw(this, areaInHost, colors, imageAlpha) }
-            if (isHardwareAccelerated && image is GpuHostImage) {
-                drawEdge(IntSize(area.width(), area.height()), clip, imageAlpha) { sigma ->
+            val edge = edgeOver(clip)
+            if (edge != null && isHardwareAccelerated && image is GpuHostImage) {
+                edgeLens?.draw(this, edge, progress.alphaOf(imageAlpha)) { sigma ->
                     concat(fromHost)
                     image.drawForTheEdge(this, areaInHost, colors, sigma)
                 }
@@ -153,8 +153,6 @@ internal class UnderlayController(
     fun setLive(isLive: Boolean) = backdrop.setLive(isLive)
 
     fun setMeasured(isMeasured: Boolean) {
-        if (isMeasured == (luminance != null)) return
-
         luminance?.cancel()
         luminance = if (isMeasured) luminanceMeter() else null
         backdrop.setMeasured(isMeasured)
@@ -177,15 +175,13 @@ internal class UnderlayController(
         return matrixToHost()?.mappedOut(Rect(0, 0, size.width, size.height))
     }
 
-    private fun Canvas.drawEdge(size: IntSize, clip: UnderlayClip, alpha: Int, drawHost: Canvas.(sigma: Float) -> Unit) {
-        val look = edge() ?: return
-        val corners = clip.corners ?: return
+    private fun edgeOver(clip: UnderlayClip): RoundedEdge? {
+        val look = look().edge ?: return null
+        val corners = clip.corners ?: return null
+        if (edgeLens == null || !view.isDrawnOnTheGpu()) return null
 
-        edgeLens?.draw(this, size, corners, progress.edgeOf(look), progress.alphaOf(alpha), drawHost)
+        return RoundedEdge(clip.size, corners, progress.edgeOf(look))
     }
-
-    private fun drawsEdgeOver(clip: UnderlayClip): Boolean =
-        edgeLens != null && edge() != null && clip.corners != null && view.isDrawnOnTheGpu()
 
     private fun mayBlurHost(): Boolean = windows.mayShowHost() && !view.context.isBlurReduced()
 
@@ -226,7 +222,7 @@ internal class UnderlayController(
 
     private fun blurArea(): BlurArea {
         val clip = shapeClip()
-        if (cutout() != null || drawsEdgeOver(clip)) return BlurArea.SnapshotOnly
+        if (cutout() != null || edgeOver(clip) != null) return BlurArea.SnapshotOnly
 
         return when (clip) {
             is UnderlayClip.Bounds -> BlurArea.BehindWindow

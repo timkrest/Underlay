@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.edge
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
@@ -36,10 +35,10 @@ internal fun Outline.cornerRadiiOver(size: Size): CornerRadii? = when (this) {
 
 internal fun RoundRect.cornerRadiiOver(size: Size): CornerRadii? {
     val fillsSize = left == 0f && top == 0f && width == size.width && height == size.height
-    val corners = listOf(topLeftCornerRadius, topRightCornerRadius, bottomRightCornerRadius, bottomLeftCornerRadius)
-    if (!fillsSize || !corners.all { it.isCircular }) return null
+    if (!fillsSize || !hasCircularCorners) return null
 
-    return CornerRadii(corners[0].x, corners[1].x, corners[2].x, corners[3].x)
+    return CornerRadii(topLeftCornerRadius.x, topRightCornerRadius.x, bottomRightCornerRadius.x, bottomLeftCornerRadius.x)
 }
 
-private val CornerRadius.isCircular: Boolean get() = x == y
+private val RoundRect.hasCircularCorners: Boolean
+    get() = listOf(topLeftCornerRadius, topRightCornerRadius, bottomRightCornerRadius, bottomLeftCornerRadius).all { it.x == it.y }

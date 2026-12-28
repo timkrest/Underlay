@@ -44,10 +44,7 @@ internal class BlurredNode(name: String) {
         node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colors))
     }
 
-    fun draw(canvas: Canvas, alpha: Int) {
-        node.setAlpha(alpha / OPAQUE.toFloat())
-        canvas.withScale(CaptureScale.DOWNSCALE.toFloat(), CaptureScale.DOWNSCALE.toFloat()) { drawRenderNode(node) }
-    }
+    fun draw(canvas: Canvas, alpha: Int) = canvas.drawAtHostScale(node, alpha)
 
     fun discard() {
         node.discardDisplayList()
@@ -59,6 +56,12 @@ internal class BlurredNode(name: String) {
         node.top == region.top &&
         node.right == region.right &&
         node.bottom == region.bottom
+}
+
+@RequiresApi(Build.VERSION_CODES.S)
+internal fun Canvas.drawAtHostScale(node: RenderNode, alpha: Int) {
+    node.setAlpha(alpha / OPAQUE.toFloat())
+    withScale(CaptureScale.DOWNSCALE.toFloat(), CaptureScale.DOWNSCALE.toFloat()) { drawRenderNode(node) }
 }
 
 @RequiresApi(Build.VERSION_CODES.S)

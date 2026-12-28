@@ -77,7 +77,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
         if (previous.blurRadius != element.blurRadius) controller?.setRadius(blurRadiusInPx())
         if (previous.liveSnapshot != element.liveSnapshot) controller?.setLive(element.liveSnapshot)
-        controller?.setMeasured(element.isMeasured)
+        if (previous.isMeasured != element.isMeasured) controller?.setMeasured(element.isMeasured)
         if (previous.state !== element.state) {
             previous.state?.withdraw(this)
             controller?.source?.let { source -> element.state?.report(this, source) }
@@ -94,7 +94,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             drawContext.canvas.nativeCanvas,
             bounds,
             controller,
-            element.lookAt(progress),
+            look(),
             clip,
         )
         drawContent()
@@ -110,8 +110,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             matrixToScreen = { requireLayoutCoordinates().matrixToScreen(view) },
             shapeClip = { clipFor(requireLayoutCoordinates().size, cutout = null) },
             cutout = { element.cutout },
-            edge = { element.edge?.lookIn(requireDensity()) },
-            look = { element.lookAt(progress) },
+            look = ::look,
             onSourceChange = ::onSourceReported,
             onLuminanceChange = ::onLuminanceReported,
             onRedraw = ::redraw,
@@ -126,6 +125,8 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         controller = null
         element.state?.withdraw(this)
     }
+
+    private fun look(): UnderlayLook = element.lookAt(progress, requireDensity())
 
     private fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip =
         clips.clipFor(element.shape, size, requireDensity(), requireLayoutDirection(), cutout)

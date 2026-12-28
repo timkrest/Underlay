@@ -73,10 +73,10 @@ the caller's filter on a layer around it.
 An `edge` is a second pass over the first. The same host, the copy or the live recording, is blurred
 once more in a node of its own with the edge's weaker radius, and an AGSL shader draws that node
 again along the edge. For each pixel the shader takes the nearest side or corner arc, moves the
-sample inwards along its normal by `refraction * bend²`, where `bend` falls from 1 at the edge to 0 at
-`width`, and fades the result out with a smoothstep of `bend`. The pass runs at a quarter of the size
-and in the coordinates of the overlay, so the edge turns and scales with it while the host stays put.
-A live host is recorded once for both passes.
+sample inwards along its normal by `refraction * bend²`, where `bend` falls from 1 at the edge to 0
+at `width`, and fades the result out with a smoothstep of `bend`. The pass runs at a quarter of the
+size and in the coordinates of the overlay, so the edge turns and scales with it while the host
+stays put. A live host is recorded once for both passes.
 
 The luminance is measured on pixels of the host before the blur, which hardly moves their average. A
 captured snapshot is measured as it is; under the system blur and over a live host, where there is

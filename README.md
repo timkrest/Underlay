@@ -156,9 +156,10 @@ Modifier.blurredUnderlay(24.dp, tint, fallback, progress = { 1f - offset.value /
 ```
 
 `progress`, from 0 to 1, scales the radius and the opacity of everything the underlay draws, so the
-blur follows a drag, predictive back or an enter animation. `saturation` moves with it, from 1 to its
-own value, and `edge` refracts and blurs in proportion. The lambda is read outside composition: a new value redraws the underlay and recomposes
-nothing. Values past either end are clamped, `NaN` counts as 0.
+blur follows a drag, predictive back or an enter animation. `saturation` moves with it, from 1 to
+its own value, and `edge` refracts and blurs in proportion. The lambda is read outside composition:
+a new value redraws the underlay and recomposes nothing. Values past either end are clamped, `NaN`
+counts as 0.
 
 Below API 31 the CPU blurs each radius, and the blur may trail the finger by a frame or two.
 

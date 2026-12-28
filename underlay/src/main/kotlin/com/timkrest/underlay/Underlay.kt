@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.timkrest.underlay.snapshot.requireSaturation
 
@@ -66,11 +67,12 @@ internal data class UnderlayElement(
 
     override fun update(node: UnderlayNode) = node.update(this)
 
-    fun lookAt(progress: UnderlayProgress): UnderlayLook = UnderlayLook(
+    fun lookAt(progress: UnderlayProgress, density: Density): UnderlayLook = UnderlayLook(
         tint = tint.toArgb(),
         fallback = fallback.toArgb(),
         noise = noise,
         saturation = saturation,
+        edge = edge?.lookIn(density),
         progress = progress,
     )
 

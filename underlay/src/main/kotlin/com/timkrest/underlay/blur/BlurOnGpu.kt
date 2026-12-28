@@ -39,8 +39,8 @@ internal class BlurOnGpu : SnapshotBlur {
             drawBlurred(blurredCapture, sigma, canvas, colors, alpha)
         }
 
-        override fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, sigma: Float) =
-            drawBlurred(edgeOfCapture, sigma, canvas, colors, OPAQUE)
+        override fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, edgeSigma: Float) =
+            drawBlurred(edgeOfCapture, edgeSigma, canvas, colors, OPAQUE)
 
         private fun drawBlurred(node: BlurredNode, sigma: Float, canvas: Canvas, colors: HostColors, alpha: Int) {
             node.recordIfNew(capture, region) { drawRect(region, capture.paintUntouchedByForceDark()) }

@@ -196,6 +196,19 @@ class EdgedUnderlayTest {
         assertEquals(UnderlaySource.SystemBlur, compose.runOnUiThread { underlay.source })
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    fun anEdgeOfAViewMovedToASoftwareLayerGivesTheSystemBlurBack() {
+        assumeTrue("cross-window blur is off on this device", isCrossWindowBlurEnabled())
+        val underlay = showView(View.LAYER_TYPE_NONE)
+        compose.runOnUiThread { underlay.setEdge(EDGE_WIDTH_PX, REFRACTION_PX, 0f) }
+        compose.awaitOrFail({ "the source is ${underlay.source}" }) { underlay.source == UnderlaySource.Snapshot }
+
+        compose.runOnUiThread { content.setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
+
+        compose.awaitOrFail({ "the source is ${underlay.source}" }) { underlay.source == UnderlaySource.SystemBlur }
+    }
+
     private fun assertRefractsAlongTheEdgeOnly(liveSnapshot: Boolean) {
         showOverlay(liveSnapshot)
         assertShows("the band under no edge", AT_THE_EDGE, BAND)

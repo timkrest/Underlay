@@ -146,7 +146,6 @@ public class ViewUnderlay internal constructor(
     public var onLuminanceChange: OnLuminanceChangeListener? = null
         set(value) {
             field = value
-            controller?.setMeasured(false)
             controller?.setMeasured(value != null)
         }
 
@@ -166,15 +165,16 @@ public class ViewUnderlay internal constructor(
     }
 
     public fun setEdge(@Px width: Float, @Px refraction: Float, @Px blurRadius: Float) {
-        drawable.edge = edgeLookOrNull(
+        val edge = edgeLookOrNull(
             widthPx = requireEdgeLength("width", width),
             refractionPx = requireEdgeLength("refraction", refraction),
             blurRadiusPx = requireEdgeLength("blurRadius", blurRadius),
         )
+        drawable.look = drawable.look.copy(edge = edge)
     }
 
     public fun removeEdge() {
-        drawable.edge = null
+        drawable.look = drawable.look.copy(edge = null)
     }
 
     public fun refresh() {
@@ -202,7 +202,6 @@ public class ViewUnderlay internal constructor(
             scope = scope,
             shapeClip = { drawable.clipFor(IntSize(view.width, view.height), cutout = null) },
             cutout = { drawable.cutout },
-            edge = { drawable.edge },
             look = { drawable.look },
             onSourceChange = { source -> onSourceChange?.onSourceChange(source) },
             onLuminanceChange = { luminance -> onLuminanceChange?.onLuminanceChange(luminance) },
