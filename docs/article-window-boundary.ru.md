@@ -177,7 +177,7 @@ sigma = sqrt(r·(r + 1))
 Всё вышеописанное я собрал в библиотеку.
 
 ```kotlin
-implementation("com.timkrest:underlay:0.10.0")
+implementation("com.timkrest:underlay:0.10.1")
 ```
 
 ```kotlin

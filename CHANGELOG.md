@@ -7,6 +7,8 @@ version.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-28
+
 ### Fixed
 
 - On API 31+ a `Snapshot` of a still host trembled, by up to a few pixels, while the radius changed,
@@ -282,7 +284,8 @@ version.
   `decorView` draw, `PixelCopy`, and `FLAG_BLUR_BEHIND`. The step each test asserts follows what the
   device offers, not the API level, so a device with cross-window blur switched off is covered too.
 
-[Unreleased]: https://github.com/timkrest/Underlay/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/timkrest/Underlay/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/timkrest/Underlay/releases/tag/v0.10.1
 [0.10.0]: https://github.com/timkrest/Underlay/releases/tag/v0.10.0
 [0.9.0]: https://github.com/timkrest/Underlay/releases/tag/v0.9.0
 [0.8.1]: https://github.com/timkrest/Underlay/releases/tag/v0.8.1

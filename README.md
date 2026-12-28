@@ -24,7 +24,7 @@ and a popup over a page of text, where the text of the card turns dark.
 
 ```kotlin
 dependencies {
-    implementation("com.timkrest:underlay:0.10.0")
+    implementation("com.timkrest:underlay:0.10.1")
 }
 ```
 
