@@ -5,6 +5,7 @@ package com.timkrest.underlay.sample
 import android.content.Context
 import android.os.Build
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
@@ -26,7 +27,9 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.timkrest.underlay.UnderlaySource
 import com.timkrest.underlay.ViewUnderlay
 import com.timkrest.underlay.blurredUnderlay
@@ -84,6 +87,7 @@ private class ViewDialog(
 
     private val card = FrameLayout(context).apply {
         isClickable = true
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(content)
     }
 
@@ -98,6 +102,7 @@ private class ViewDialog(
         val root = FrameLayout(context).apply {
             fitsSystemWindows = true
             setOnClickListener { cancel() }
+            ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_CLICK, "Close", null)
             addView(card, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         }
         setContentView(root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))

@@ -5,9 +5,12 @@ package com.timkrest.underlay.sample
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +41,12 @@ internal fun SheetOverlay(state: SampleState, underlay: UnderlayState, onIntent:
     val scope = rememberCoroutineScope()
     val shape = BottomSheetDefaults.ExpandedShape
     var luminance by remember { mutableStateOf<Float?>(null) }
+    val hide: () -> Unit = {
+        scope.launch {
+            sheetState.hide()
+            onIntent(SampleIntent.Close)
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = { onIntent(SampleIntent.Close) },
@@ -47,7 +56,7 @@ internal fun SheetOverlay(state: SampleState, underlay: UnderlayState, onIntent:
         tonalElevation = 0.dp,
         scrimColor = Color.Transparent,
         dragHandle = null,
-        contentWindowInsets = { WindowInsets() },
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
         properties = ModalBottomSheetProperties(
             isAppearanceLightStatusBars = glass.isLight,
             isAppearanceLightNavigationBars = glass.isLight,
@@ -58,13 +67,7 @@ internal fun SheetOverlay(state: SampleState, underlay: UnderlayState, onIntent:
             state = state,
             source = underlay.source,
             luminance = luminance,
-            onIntent = { intent ->
-                if (intent == SampleIntent.Close) {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { onIntent(intent) }
-                } else {
-                    onIntent(intent)
-                }
-            },
+            onIntent = { intent -> if (intent == SampleIntent.Close) hide() else onIntent(intent) },
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)

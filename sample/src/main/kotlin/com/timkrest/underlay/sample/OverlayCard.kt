@@ -31,6 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -142,7 +144,9 @@ private fun BlurControl(blurRadius: Dp, enabled: Boolean, onBlurRadiusChange: (D
         Slider(
             value = blurRadius.value,
             onValueChange = { onBlurRadiusChange(it.dp) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { contentDescription = "Blur radius" },
             enabled = enabled,
             valueRange = 0f..MAX_BLUR_RADIUS.value,
             colors = SliderDefaults.colors(
@@ -187,7 +191,7 @@ private fun LookToggles(
                 selected = toggle in settings,
                 onClick = { onFlip(toggle) },
                 label = { Text(text = toggle.name, maxLines = 1) },
-                enabled = toggle.changes(kind, source),
+                enabled = toggle.affects(kind, source),
                 shape = CircleShape,
                 border = null,
                 colors = colors,

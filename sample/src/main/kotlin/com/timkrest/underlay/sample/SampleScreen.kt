@@ -39,12 +39,7 @@ private val RAIL_WIDTH = 280.dp
 
 @Composable
 internal fun SampleScreen(state: SampleState, onIntent: (SampleIntent) -> Unit, modifier: Modifier = Modifier) {
-    var dockHeight by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
-    val windowSize = LocalWindowInfo.current.containerSize
-    val isWide = windowSize.width > windowSize.height
-    val dockReserve = if (isWide) PaddingValues(end = RAIL_WIDTH + DOCK_MARGIN) else PaddingValues(bottom = dockHeight + DOCK_MARGIN)
-    val spotlight = rememberUnderlayCutout(DOCK_SHAPE)
+    val tiles = rememberGradientTiles()
 
     SampleTheme(isLight = state.page.isLight) {
         Box(
@@ -52,24 +47,44 @@ internal fun SampleScreen(state: SampleState, onIntent: (SampleIntent) -> Unit, 
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            Page(
-                state = state,
-                heroRatio = if (isWide) WIDE_HERO_RATIO else HERO_RATIO,
-                contentPadding = WindowInsets.safeDrawing.asPaddingValues() + dockReserve + PaddingValues(FEED_GUTTER),
+            if (tiles != null) PageWithOverlays(state = state, tiles = tiles, onIntent = onIntent)
+        }
+    }
+}
+
+@Composable
+private fun PageWithOverlays(
+    state: SampleState,
+    tiles: GradientTiles,
+    onIntent: (SampleIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var dockHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val isWide = windowSize.width > windowSize.height
+    val dockReserve = if (isWide) PaddingValues(end = RAIL_WIDTH + DOCK_MARGIN) else PaddingValues(bottom = dockHeight + DOCK_MARGIN)
+    val spotlight = rememberUnderlayCutout(DOCK_SHAPE)
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Page(
+            state = state,
+            tiles = tiles,
+            heroRatio = if (isWide) WIDE_HERO_RATIO else HERO_RATIO,
+            contentPadding = WindowInsets.safeDrawing.asPaddingValues() + dockReserve + PaddingValues(FEED_GUTTER),
+        )
+        if (state.showsDock) {
+            ControlDock(
+                page = state.page,
+                onIntent = onIntent,
+                modifier = Modifier
+                    .align(if (isWide) Alignment.CenterEnd else Alignment.BottomCenter)
+                    .safeDrawingPadding()
+                    .padding(DOCK_MARGIN)
+                    .then(if (isWide) Modifier.width(RAIL_WIDTH) else Modifier)
+                    .onSizeChanged { dockHeight = with(density) { it.height.toDp() } }
+                    .underlayCutout(spotlight),
             )
-            if (state.showsDock) {
-                ControlDock(
-                    page = state.page,
-                    onIntent = onIntent,
-                    modifier = Modifier
-                        .align(if (isWide) Alignment.CenterEnd else Alignment.BottomCenter)
-                        .safeDrawingPadding()
-                        .padding(DOCK_MARGIN)
-                        .then(if (isWide) Modifier.width(RAIL_WIDTH) else Modifier)
-                        .onSizeChanged { dockHeight = with(density) { it.height.toDp() } }
-                        .underlayCutout(spotlight),
-                )
-            }
         }
 
         val openKind = state.openKind
@@ -86,20 +101,22 @@ internal fun SampleScreen(state: SampleState, onIntent: (SampleIntent) -> Unit, 
 }
 
 @Composable
-private fun Page(state: SampleState, heroRatio: Float, contentPadding: PaddingValues, modifier: Modifier = Modifier) {
-    val tiles = rememberGradientTiles()
-
+private fun Page(
+    state: SampleState,
+    tiles: GradientTiles,
+    heroRatio: Float,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
     when (state.page) {
-        SamplePage.Feed -> if (tiles != null) {
-            FeedPage(
-                tiles = tiles,
-                deviceInfo = deviceInfo(rememberCrossWindowBlurEnabled()),
-                contentPadding = contentPadding,
-                heroRatio = heroRatio,
-                modifier = modifier,
-                shift = state.shuffles,
-            )
-        }
+        SamplePage.Feed -> FeedPage(
+            tiles = tiles,
+            deviceInfo = deviceInfo(rememberCrossWindowBlurEnabled()),
+            contentPadding = contentPadding,
+            heroRatio = heroRatio,
+            modifier = modifier,
+            shift = state.shuffles,
+        )
 
         SamplePage.Article -> ArticlePage(contentPadding, modifier)
         SamplePage.Photo -> PhotoPage(contentPadding, modifier)

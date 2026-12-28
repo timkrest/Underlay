@@ -26,7 +26,7 @@ internal data class UnderlaySettings(
         copy(switchedOn = if (toggle in switchedOn) switchedOn - toggle else switchedOn + toggle)
 }
 
-internal fun LookToggle.changes(kind: OverlayKind, source: UnderlaySource?): Boolean = when (this) {
+internal fun LookToggle.affects(kind: OverlayKind, source: UnderlaySource?): Boolean = when (this) {
     LookToggle.Grain -> true
     LookToggle.Live, LookToggle.Vivid -> source == UnderlaySource.Snapshot
     LookToggle.Edge -> kind.takesEdge && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

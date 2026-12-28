@@ -3,6 +3,7 @@
 package com.timkrest.underlay.sample
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 
 @Composable
 internal fun ModalArea(
@@ -23,12 +25,12 @@ internal fun ModalArea(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .clickable(interactionSource = null, indication = null, onClick = onDismiss)
+            .clickable(interactionSource = null, indication = null, onClickLabel = "Close", onClick = onDismiss)
             .safeDrawingPadding()
             .padding(contentPadding),
         contentAlignment = contentAlignment,
     ) {
-        Box(modifier = Modifier.clickable(interactionSource = null, indication = null, onClick = { })) {
+        Box(modifier = Modifier.pointerInput(Unit) { detectTapGestures { } }) {
             content()
         }
     }
