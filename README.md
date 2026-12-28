@@ -249,7 +249,8 @@ A new `UnderlaySource` may appear in any release, so a `when` over it needs an `
 ./gradlew :sample:installDebug
 ```
 
-The sample has one overlay per window kind, with the active source and a radius slider.
+The sample has one overlay per window kind, with the active source and a radius slider, over a feed,
+a page of text or a photo. The photo is by the National Cancer Institute, in the public domain.
 
 ## Documentation
 

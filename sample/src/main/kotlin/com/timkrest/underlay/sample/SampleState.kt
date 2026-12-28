@@ -14,9 +14,14 @@ internal data class SampleState(
     val openKind: OverlayKind? = null,
     val liveSnapshot: Boolean = false,
     val grain: Boolean = false,
+    val page: SamplePage = SamplePage.Feed,
+    val vivid: Boolean = false,
     val backdropShift: Int = 0,
     val overlaySource: UnderlaySource? = null,
 ) {
+
+    val hidesDock: Boolean
+        get() = page != SamplePage.Feed && openKind is HostedKind && openKind != HostedKind.Spotlight
 
     companion object {
 
@@ -28,6 +33,8 @@ internal data class SampleState(
                     state.liveSnapshot,
                     state.backdropShift,
                     state.grain,
+                    state.page.ordinal,
+                    state.vivid,
                 )
             },
             restore = { saved ->
@@ -37,6 +44,8 @@ internal data class SampleState(
                     liveSnapshot = saved[2] as Boolean,
                     backdropShift = saved[3] as Int,
                     grain = saved[4] as Boolean,
+                    page = SamplePage.entries[saved[5] as Int],
+                    vivid = saved[6] as Boolean,
                 )
             },
         )

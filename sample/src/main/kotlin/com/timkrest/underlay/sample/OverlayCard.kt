@@ -32,10 +32,7 @@ import com.timkrest.underlay.UnderlayState
 import com.timkrest.underlay.blurredUnderlay
 import kotlin.math.roundToInt
 
-internal val UNDERLAY_TINT = Color.Black.copy(alpha = 0.32f)
 internal val CARD_FILL = Color.White.copy(alpha = 0.08f)
-internal val CARD_BORDER = Color.White.copy(alpha = 0.18f)
-internal val CARD_SECONDARY_TEXT = Color.White.copy(alpha = 0.76f)
 internal val CARD_CORNER = 28.dp
 internal val CARD_PADDING = 24.dp
 internal val CARD_SPACING = 12.dp
@@ -44,14 +41,18 @@ internal val CARD_MAX_WIDTH = 340.dp
 internal val CARD_MARGIN = 20.dp
 private const val DISABLED_ALPHA = 0.38f
 private const val GRAIN_NOISE = 0.06f
+private const val VIVID_SATURATION = 1.8f
 
 internal fun grainNoise(grain: Boolean): Float = if (grain) GRAIN_NOISE else 0f
+
+internal fun vividSaturation(vivid: Boolean): Float = if (vivid) VIVID_SATURATION else 1f
 
 @Composable
 internal fun Modifier.sampleUnderlay(
     blurRadius: Dp,
     liveSnapshot: Boolean,
     grain: Boolean = false,
+    vivid: Boolean = false,
     state: UnderlayState? = null,
     shape: Shape? = null,
     progress: (() -> Float)? = null,
@@ -59,12 +60,13 @@ internal fun Modifier.sampleUnderlay(
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
 ): Modifier = blurredUnderlay(
     blurRadius = blurRadius,
-    tint = UNDERLAY_TINT,
+    tint = LocalGlass.current.tint,
     fallback = MaterialTheme.colorScheme.surface,
     liveSnapshot = liveSnapshot,
     state = state,
     shape = shape,
     noise = grainNoise(grain),
+    saturation = vividSaturation(vivid),
     progress = progress,
     cutout = cutout,
     onSourceChange = onSourceChange,
@@ -91,7 +93,7 @@ internal fun OverlayCard(
         modifier = Modifier
             .clip(shape)
             .then(modifier)
-            .border(1.dp, CARD_BORDER, shape)
+            .border(1.dp, LocalGlass.current.border, shape)
             .padding(CARD_PADDING),
         verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
     ) {
@@ -110,7 +112,7 @@ internal fun OverlayCard(
 private fun CardHeader(kind: OverlayKind, source: UnderlaySource?) {
     Text(
         text = kind.windows.uppercase(),
-        color = CARD_SECONDARY_TEXT,
+        color = LocalGlass.current.secondaryText,
         style = MaterialTheme.typography.labelSmall,
     )
     Row(
@@ -119,7 +121,7 @@ private fun CardHeader(kind: OverlayKind, source: UnderlaySource?) {
     ) {
         Text(
             text = kind.label,
-            color = Color.White,
+            color = LocalGlass.current.text,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
@@ -128,7 +130,7 @@ private fun CardHeader(kind: OverlayKind, source: UnderlaySource?) {
     }
     Text(
         text = kind.explanation,
-        color = CARD_SECONDARY_TEXT,
+        color = LocalGlass.current.secondaryText,
         style = MaterialTheme.typography.bodyMedium,
     )
 }
@@ -146,7 +148,7 @@ private fun BlurControl(blurRadius: Dp, onBlurRadiusChange: (Dp) -> Unit) {
         )
         Text(
             text = "${blurRadius.value.roundToInt()} dp",
-            color = Color.White,
+            color = LocalGlass.current.text,
             style = MaterialTheme.typography.labelLarge,
         )
     }
@@ -155,8 +157,8 @@ private fun BlurControl(blurRadius: Dp, onBlurRadiusChange: (Dp) -> Unit) {
 @Composable
 private fun CardActions(shuffleEnabled: Boolean, onShuffle: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ButtonDefaults.textButtonColors(
-        contentColor = Color.White,
-        disabledContentColor = Color.White.copy(alpha = DISABLED_ALPHA),
+        contentColor = LocalGlass.current.text,
+        disabledContentColor = LocalGlass.current.text.copy(alpha = DISABLED_ALPHA),
     )
 
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -61,7 +61,7 @@ internal class ViewDialogCard(
 
     val underlay: ViewUnderlay = cardFrame.blurredUnderlay(
         blurRadius = context.toPx(blurRadius).toFloat(),
-        tint = UNDERLAY_TINT.toArgb(),
+        tint = DarkGlass.tint.toArgb(),
         fallback = fallback,
         onSourceChange = onSourceChange,
     ).apply { cornerRadius = context.toPx(CARD_CORNER).toFloat() }
@@ -94,12 +94,12 @@ internal class ViewDialogCard(
         isClickable = true
         val padding = toPx(CARD_PADDING)
         setPadding(padding, padding, padding, padding)
-        background = pill(CARD_FILL, CARD_BORDER, this@card, corner = CARD_CORNER)
+        background = pill(CARD_FILL, DarkGlass.border, this@card, corner = CARD_CORNER)
         clipToOutline = true
 
-        addView(label(HostedKind.ViewDialog.windows.uppercase(), EYEBROW_SP, CARD_SECONDARY_TEXT))
+        addView(label(HostedKind.ViewDialog.windows.uppercase(), EYEBROW_SP, DarkGlass.secondaryText))
         addView(titleRow().spacedBelow())
-        addView(label(HostedKind.ViewDialog.explanation, BODY_SP, CARD_SECONDARY_TEXT).spacedBelow())
+        addView(label(HostedKind.ViewDialog.explanation, BODY_SP, DarkGlass.secondaryText).spacedBelow())
         addView(radiusRow(blurRadius, onBlurRadiusChange).spacedBelow())
         addView(buttonRow(onShuffle, onClose).spacedBelow())
     }

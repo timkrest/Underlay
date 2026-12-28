@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,10 +59,14 @@ internal fun ControlDock(
     openKind: OverlayKind?,
     liveSnapshot: Boolean,
     grain: Boolean,
+    page: SamplePage,
+    vivid: Boolean,
     deviceInfo: String,
     onBlurRadiusChange: (Dp) -> Unit,
     onLiveSnapshotChange: (Boolean) -> Unit,
     onGrainChange: (Boolean) -> Unit,
+    onPageChange: (SamplePage) -> Unit,
+    onVividChange: (Boolean) -> Unit,
     onOpen: (OverlayKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -87,6 +92,12 @@ internal fun ControlDock(
                 onBlurRadiusChange = onBlurRadiusChange,
                 onLiveSnapshotChange = onLiveSnapshotChange,
                 onGrainChange = onGrainChange,
+            )
+            PageRow(
+                page = page,
+                vivid = vivid,
+                onPageChange = onPageChange,
+                onVividChange = onVividChange,
             )
         }
     }
@@ -194,6 +205,21 @@ private fun BlurRow(
 }
 
 @Composable
+private fun PageRow(
+    page: SamplePage,
+    vivid: Boolean,
+    onPageChange: (SamplePage) -> Unit,
+    onVividChange: (Boolean) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+        for (candidate in SamplePage.entries) {
+            ToggleChip(label = candidate.label, selected = candidate == page, onSelectedChange = { onPageChange(candidate) })
+        }
+        ToggleChip(label = "Vivid", selected = vivid, onSelectedChange = onVividChange)
+    }
+}
+
+@Composable
 private fun ToggleChip(label: String, selected: Boolean, onSelectedChange: (Boolean) -> Unit) {
     FilterChip(
         selected = selected,
@@ -220,10 +246,14 @@ private fun ControlDockPreview() {
             openKind = HostedKind.DialogWindow,
             liveSnapshot = false,
             grain = false,
+            page = SamplePage.Feed,
+            vivid = false,
             deviceInfo = "API 34 · cross-window blur on",
             onBlurRadiusChange = { },
             onLiveSnapshotChange = { },
             onGrainChange = { },
+            onPageChange = { },
+            onVividChange = { },
             onOpen = { },
         )
     }
@@ -240,10 +270,14 @@ private fun ControlRailPreview() {
             openKind = null,
             liveSnapshot = true,
             grain = true,
+            page = SamplePage.Photo,
+            vivid = true,
             deviceInfo = "API 30 · cross-window blur off",
             onBlurRadiusChange = { },
             onLiveSnapshotChange = { },
             onGrainChange = { },
+            onPageChange = { },
+            onVividChange = { },
             onOpen = { },
         )
     }

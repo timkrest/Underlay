@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,50 +51,63 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
     AdaptiveLayout(
         modifier = modifier,
         feed = { layout, contentPadding ->
-            if (tiles != null) {
-                Backdrop(
-                    tiles = tiles,
-                    contentPadding = contentPadding,
-                    heroRatio = if (layout == DockLayout.Rail) WIDE_HERO_RATIO else HERO_RATIO,
-                    shift = state.backdropShift,
-                )
+            when (state.page) {
+                SamplePage.Feed -> if (tiles != null) {
+                    Backdrop(
+                        tiles = tiles,
+                        contentPadding = contentPadding,
+                        heroRatio = if (layout == DockLayout.Rail) WIDE_HERO_RATIO else HERO_RATIO,
+                        shift = state.backdropShift,
+                    )
+                }
+                SamplePage.Article -> ArticlePage(contentPadding)
+                SamplePage.Photo -> PhotoPage(contentPadding)
             }
         },
         dock = { layout ->
-            ControlDock(
-                layout = layout,
-                blurRadius = state.blurRadius,
-                overlaySource = state.overlaySource,
-                openKind = state.openKind,
-                liveSnapshot = state.liveSnapshot,
-                grain = state.grain,
-                deviceInfo = deviceInfo(crossWindowBlur),
-                onBlurRadiusChange = onBlurRadiusChange,
-                onLiveSnapshotChange = { live -> state = state.copy(liveSnapshot = live) },
-                onGrainChange = { grain -> state = state.copy(grain = grain) },
-                onOpen = { kind ->
-                    state = state.copy(openKind = kind)
-                    if (kind == OverlayKind.TranslucentActivity) translucentLauncher.launch(state.blurRadius)
-                },
-                modifier = Modifier.underlayCutout(spotlight),
-            )
+            if (!state.hidesDock) {
+                ControlDock(
+                    layout = layout,
+                    blurRadius = state.blurRadius,
+                    overlaySource = state.overlaySource,
+                    openKind = state.openKind,
+                    liveSnapshot = state.liveSnapshot,
+                    grain = state.grain,
+                    page = state.page,
+                    vivid = state.vivid,
+                    deviceInfo = deviceInfo(crossWindowBlur),
+                    onBlurRadiusChange = onBlurRadiusChange,
+                    onLiveSnapshotChange = { live -> state = state.copy(liveSnapshot = live) },
+                    onGrainChange = { grain -> state = state.copy(grain = grain) },
+                    onPageChange = { page -> state = state.copy(page = page) },
+                    onVividChange = { vivid -> state = state.copy(vivid = vivid) },
+                    onOpen = { kind ->
+                        state = state.copy(openKind = kind)
+                        if (kind == OverlayKind.TranslucentActivity) translucentLauncher.launch(state.blurRadius)
+                    },
+                    modifier = Modifier.underlayCutout(spotlight),
+                )
+            }
         },
     )
 
     val openKind = state.openKind
     if (openKind is HostedKind) {
-        OverlayHost(
-            kind = openKind,
-            source = state.overlaySource,
-            blurRadius = state.blurRadius,
-            liveSnapshot = state.liveSnapshot,
-            grain = state.grain,
-            spotlight = spotlight,
-            onSourceChange = { source -> state = state.copy(overlaySource = source) },
-            onShuffle = { state = state.copy(backdropShift = state.backdropShift + 1) },
-            onBlurRadiusChange = onBlurRadiusChange,
-            onDismiss = { state = state.copy(openKind = null) },
-        )
+        CompositionLocalProvider(LocalGlass provides state.page.glass) {
+            OverlayHost(
+                kind = openKind,
+                source = state.overlaySource,
+                blurRadius = state.blurRadius,
+                liveSnapshot = state.liveSnapshot,
+                grain = state.grain,
+                vivid = state.vivid,
+                spotlight = spotlight,
+                onSourceChange = { source -> state = state.copy(overlaySource = source) },
+                onShuffle = { state = state.copy(backdropShift = state.backdropShift + 1) },
+                onBlurRadiusChange = onBlurRadiusChange,
+                onDismiss = { state = state.copy(openKind = null) },
+            )
+        }
     }
 }
 

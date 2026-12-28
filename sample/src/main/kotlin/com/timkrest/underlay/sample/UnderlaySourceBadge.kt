@@ -52,7 +52,7 @@ internal fun UnderlaySourceBadge(
         )
         Text(
             text = source?.description() ?: placeholder,
-            color = Color.White,
+            color = LocalGlass.current.text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
             maxLines = 1,

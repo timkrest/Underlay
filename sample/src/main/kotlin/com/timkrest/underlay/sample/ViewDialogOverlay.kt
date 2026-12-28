@@ -26,6 +26,7 @@ internal fun ViewDialogOverlay(
     blurRadius: Dp,
     liveSnapshot: Boolean,
     grain: Boolean,
+    vivid: Boolean,
     source: UnderlaySource?,
     onSourceChange: (UnderlaySource?) -> Unit,
     onBlurRadiusChange: (Dp) -> Unit,
@@ -56,6 +57,7 @@ internal fun ViewDialogOverlay(
         card.underlay.blurRadius = context.toPx(blurRadius).toFloat()
         card.underlay.liveSnapshot = liveSnapshot
         card.underlay.noise = grainNoise(grain)
+        card.underlay.saturation = vividSaturation(vivid)
         card.source = source
     }
 
