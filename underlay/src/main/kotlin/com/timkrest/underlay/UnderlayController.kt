@@ -190,10 +190,10 @@ internal class UnderlayController(
     }
 
     private fun blurArea(): BlurArea {
-        val clip = owner.shapeClip()
-        val needsSnapshot = owner.cutout != null || edgeOver(clip) != null
+        if (owner.cutout != null) return BlurArea.SnapshotOnly
 
-        return if (needsSnapshot) BlurArea.SnapshotOnly else geometry.blurAreaUnder(clip)
+        val clip = owner.shapeClip()
+        return if (edgeOver(clip) != null) BlurArea.SnapshotOnly else geometry.blurAreaUnder(clip)
     }
 
     private fun onBackdropChange() {

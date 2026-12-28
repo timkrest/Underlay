@@ -20,7 +20,7 @@ internal class UnderlayGeometry(private val view: View, private val host: Window
 
     fun matrixToHost(): Matrix? = host?.let { owner.matrixToScreen().fromScreenTo(it.decorView) }
 
-    fun areaInHost(): Rect? = matrixToHost()?.mappedOut(owner.shapeClip().bounds)
+    fun areaInHost(): Rect? = matrixToHost()?.mappedOut(Rect(0, 0, owner.size.width, owner.size.height))
 
     fun cutout(): CutoutPlacement? {
         val onScreen = owner.cutout?.placementOnScreen() ?: return null

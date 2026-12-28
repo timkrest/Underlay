@@ -3,12 +3,15 @@
 package com.timkrest.underlay
 
 import android.graphics.Matrix
+import androidx.compose.ui.unit.IntSize
 
 internal interface UnderlayOwner {
 
     val look: UnderlayLook
 
     val cutout: UnderlayCutout?
+
+    val size: IntSize
 
     fun shapeClip(): UnderlayClip
 

@@ -86,7 +86,9 @@ public class ViewUnderlay internal constructor(
 
         override val cutout: UnderlayCutout? get() = drawable.cutout
 
-        override fun shapeClip(): UnderlayClip = drawable.clipFor(IntSize(view.width, view.height), cutout = null)
+        override val size: IntSize get() = IntSize(view.width, view.height)
+
+        override fun shapeClip(): UnderlayClip = drawable.clipFor(size, cutout = null)
 
         override fun matrixToScreen(): Matrix = view.matrixToScreen()
 

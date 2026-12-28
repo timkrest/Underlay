@@ -51,7 +51,9 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
         override val cutout: UnderlayCutout? get() = element.style.cutout
 
-        override fun shapeClip(): UnderlayClip = clipFor(requireLayoutCoordinates().size, cutout = null)
+        override val size: IntSize get() = requireLayoutCoordinates().size
+
+        override fun shapeClip(): UnderlayClip = clipFor(size, cutout = null)
 
         override fun matrixToScreen(): Matrix = requireLayoutCoordinates().matrixToScreen(requireView())
 
