@@ -23,4 +23,13 @@ internal val LightGlass = Glass(
     secondaryText = Color(0xFF101318).copy(alpha = 0.7f),
 )
 
+private const val DARK_TEXT_READS_BETTER_ABOVE = 0.18f
+
+internal fun Glass.readableOver(luminance: Float?): Glass {
+    if (luminance == null) return this
+
+    val readable = if (luminance > DARK_TEXT_READS_BETTER_ABOVE) LightGlass else DarkGlass
+    return copy(text = readable.text, secondaryText = readable.secondaryText)
+}
+
 internal val LocalGlass = staticCompositionLocalOf { DarkGlass }

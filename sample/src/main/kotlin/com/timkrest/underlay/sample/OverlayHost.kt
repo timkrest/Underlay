@@ -62,6 +62,7 @@ internal fun OverlayHost(
     edge: Boolean,
     spotlight: UnderlayCutout,
     onSourceChange: (UnderlaySource?) -> Unit,
+    onLuminanceChange: (Float) -> Unit,
     onShuffle: () -> Unit,
     onBlurRadiusChange: (Dp) -> Unit,
     onDismiss: () -> Unit,
@@ -81,6 +82,7 @@ internal fun OverlayHost(
         shape = shape,
         progress = progress,
         cutout = cutout,
+        onLuminanceChange = onLuminanceChange,
         onSourceChange = { currentOnSourceChange(it) },
     )
 
@@ -252,6 +254,7 @@ private fun OverlayHostPreview() {
             edge = false,
             spotlight = rememberUnderlayCutout(),
             onSourceChange = { },
+            onLuminanceChange = { },
             onShuffle = { },
             onBlurRadiusChange = { },
             onDismiss = { },

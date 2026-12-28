@@ -59,6 +59,7 @@ internal fun Modifier.sampleUnderlay(
     shape: Shape? = null,
     progress: (() -> Float)? = null,
     cutout: UnderlayCutout? = null,
+    onLuminanceChange: ((Float) -> Unit)? = null,
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
 ): Modifier = blurredUnderlay(
     blurRadius = blurRadius,
@@ -72,6 +73,7 @@ internal fun Modifier.sampleUnderlay(
     edge = if (edge) UnderlayEdge() else null,
     progress = progress,
     cutout = cutout,
+    onLuminanceChange = onLuminanceChange,
     onSourceChange = onSourceChange,
 )
 

@@ -95,7 +95,8 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
 
     val openKind = state.openKind
     if (openKind is HostedKind) {
-        CompositionLocalProvider(LocalGlass provides state.page.glass) {
+        var luminance by remember(openKind) { mutableStateOf<Float?>(null) }
+        CompositionLocalProvider(LocalGlass provides state.page.glass.readableOver(luminance)) {
             OverlayHost(
                 kind = openKind,
                 source = state.overlaySource,
@@ -106,6 +107,7 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
                 edge = state.edge,
                 spotlight = spotlight,
                 onSourceChange = { source -> state = state.copy(overlaySource = source) },
+                onLuminanceChange = { luminance = it },
                 onShuffle = { state = state.copy(backdropShift = state.backdropShift + 1) },
                 onBlurRadiusChange = onBlurRadiusChange,
                 onDismiss = { state = state.copy(openKind = null) },
