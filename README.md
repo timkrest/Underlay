@@ -12,13 +12,13 @@ The system blur where the device has one, a blurred snapshot everywhere else.
 
 [English](README.md) · [Русский](README.ru.md)
 
-<img src="docs/demo.gif" alt="The sample over a blurred feed: a dialog, a popup, a bottom sheet and a View dialog, then two overlays that draw the fallback color" width="300">
+<img src="docs/demo.gif" alt="The sample: a dialog over a blurred feed, a live popup with a refracting edge, a bottom sheet, a spotlight, and a popup over a page of text" width="300">
 
 </div>
 
-The recording is the sample on a Galaxy S25: a dialog, a popup, a bottom sheet and a View dialog
-over a feed. The last two overlays, a translucent activity and one inside the activity window, have
-nothing to blur there and draw the fallback color.
+The recording is the sample on an API 34 emulator: a dialog under the system blur, a popup whose
+live snapshot follows the feed and refracts along its edge, a bottom sheet, a spotlight on the panel,
+and a popup over a page of text, where the text of the card turns dark.
 
 ## Quick start
 
@@ -304,8 +304,10 @@ A new `UnderlaySource` may appear in any release, so a `when` over it needs an `
 ./gradlew :sample:installDebug
 ```
 
-The sample has one overlay per window kind, with the active source and a radius slider, over a feed,
-a page of text or a photo. The photo is by the National Cancer Institute, in the public domain.
+The sample opens one overlay per window kind over a feed, a page of text or a photo. The card in the
+overlay shows the active source and the luminance, and switches `liveSnapshot`, `noise`, `saturation`
+and `edge`; a switch that changes nothing under the active source is disabled. The photo is by the
+National Cancer Institute, in the public domain.
 
 ## Documentation
 
