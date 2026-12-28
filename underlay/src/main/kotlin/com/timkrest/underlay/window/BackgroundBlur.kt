@@ -12,32 +12,31 @@ import androidx.annotation.RequiresApi
 @RequiresApi(Build.VERSION_CODES.S)
 internal class BackgroundBlur(private val window: Window) {
 
+    private class Swap(val installed: GradientDrawable, val replaced: Drawable?)
+
     private val isTranslucent = window.isTranslucent
-    private var installed: GradientDrawable? = null
-    private var replaced: Drawable? = null
+    private var swap: Swap? = null
 
     fun request(radiusPx: Int, cornerRadiusPx: Float): Boolean {
         if (!isTranslucent) return false
 
-        val background = installed?.takeIf { it === window.decorView.background } ?: install()
+        val background = swap?.installed?.takeIf { it === window.decorView.background } ?: install()
         if (background.cornerRadius != cornerRadiusPx) background.cornerRadius = cornerRadiusPx
         window.setBackgroundBlurRadius(radiusPx)
         return true
     }
 
     fun withdraw() {
-        val installed = installed ?: return
-        this.installed = null
+        val swap = swap ?: return
+        this.swap = null
 
         window.setBackgroundBlurRadius(0)
-        if (window.decorView.background === installed) window.setBackgroundDrawable(replaced)
-        replaced = null
+        if (window.decorView.background === swap.installed) window.setBackgroundDrawable(swap.replaced)
     }
 
     private fun install(): GradientDrawable {
-        replaced = window.decorView.background
         val transparent = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
-        installed = transparent
+        swap = Swap(installed = transparent, replaced = window.decorView.background)
         window.setBackgroundDrawable(transparent)
         return transparent
     }

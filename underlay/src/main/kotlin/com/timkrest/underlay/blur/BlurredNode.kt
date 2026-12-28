@@ -17,11 +17,11 @@ import com.timkrest.underlay.snapshot.HostColors
 @RequiresApi(Build.VERSION_CODES.S)
 internal class BlurredNode(name: String) {
 
+    private data class Effect(val sigma: Float, val colors: HostColors)
+
     private val node = RenderNode(name)
-    private var sigma = 0f
-    private var colors = HostColors()
     private var content: Any? = null
-    private var isEffectOfOldContent = false
+    private var effectOfContent: Effect? = null
 
     fun recordIfNew(content: Any, region: Rect, drawContent: RecordingCanvas.() -> Unit) {
         if (content == this.content && isRecordedOver(region)) return
@@ -33,15 +33,14 @@ internal class BlurredNode(name: String) {
         recording.translate(-region.left.toFloat(), -region.top.toFloat())
         recording.drawContent()
         node.endRecording()
-        isEffectOfOldContent = true
+        effectOfContent = null
     }
 
     fun setEffect(sigma: Float, colors: HostColors) {
-        if (!isEffectOfOldContent && sigma == this.sigma && colors == this.colors) return
+        val effect = Effect(sigma, colors)
+        if (effect == effectOfContent) return
 
-        isEffectOfOldContent = false
-        this.sigma = sigma
-        this.colors = colors
+        effectOfContent = effect
         node.setRenderEffect(renderEffectOf(platformRadiusForSigma(sigma), colors))
     }
 

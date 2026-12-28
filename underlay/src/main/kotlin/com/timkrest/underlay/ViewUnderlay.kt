@@ -50,16 +50,23 @@ public class ViewUnderlay internal constructor(
         public fun onSourceChange(source: UnderlaySource)
     }
 
-    private class Binding(val scope: CoroutineScope, val controller: UnderlayController)
+    private sealed interface Attachment {
+
+        data object Detached : Attachment
+
+        class Bound(val scope: CoroutineScope, val controller: UnderlayController) : Attachment
+
+        data object Removed : Attachment
+    }
 
     private val previousBackground = view.background
     private val drawable = UnderlayDrawable(previousBackground, UnderlayLook(tint, fallback))
-    private var binding: Binding? = null
+    private var attachment: Attachment = Attachment.Detached
         set(value) {
             field = value
-            drawable.controller = value?.controller
+            drawable.controller = controller
         }
-    private var isRemoved = false
+    private val controller: UnderlayController? get() = (attachment as? Attachment.Bound)?.controller
 
     private val attachListener = object : View.OnAttachStateChangeListener {
         override fun onViewAttachedToWindow(attached: View) = bind()
@@ -75,7 +82,7 @@ public class ViewUnderlay internal constructor(
     public var blurRadius: Float = blurRadius
         set(@Px value) {
             field = value
-            binding?.controller?.setRadius(BlurRadius.ofPx(value))
+            controller?.setRadius(BlurRadius.ofPx(value))
         }
 
     @get:ColorInt
@@ -95,7 +102,7 @@ public class ViewUnderlay internal constructor(
     public var liveSnapshot: Boolean = liveSnapshot
         set(value) {
             field = value
-            binding?.controller?.setLive(value)
+            controller?.setLive(value)
         }
 
     @get:Px
@@ -122,7 +129,7 @@ public class ViewUnderlay internal constructor(
         set(value) {
             val progress = UnderlayProgress.of(value)
             drawable.look = drawable.look.copy(progress = progress)
-            binding?.controller?.setProgress(progress)
+            controller?.setProgress(progress)
         }
 
     public var overlayWindow: Window? = null
@@ -132,7 +139,7 @@ public class ViewUnderlay internal constructor(
             rebind()
         }
 
-    public val source: UnderlaySource? get() = binding?.controller?.source
+    public val source: UnderlaySource? get() = controller?.source
 
     init {
         view.setTag(R.id.underlay_view_underlay, this)
@@ -160,21 +167,21 @@ public class ViewUnderlay internal constructor(
     }
 
     public fun refresh() {
-        binding?.controller?.recapture()
+        controller?.recapture()
     }
 
     public fun remove() {
-        if (isRemoved) return
-        isRemoved = true
+        if (attachment == Attachment.Removed) return
 
         view.removeOnAttachStateChangeListener(attachListener)
         unbind()
+        attachment = Attachment.Removed
         if (view.getTag(R.id.underlay_view_underlay) === this) view.setTag(R.id.underlay_view_underlay, null)
         if (view.background === drawable) view.replaceBackgroundKeepingPadding(previousBackground)
     }
 
     private fun bind() {
-        if (isRemoved || binding != null || !view.isAttachedToWindow) return
+        if (attachment != Attachment.Detached || !view.isAttachedToWindow) return
         if (view.background !== drawable) return remove()
 
         val scope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main)
@@ -188,25 +195,25 @@ public class ViewUnderlay internal constructor(
             onSourceChange = { source -> onSourceChange?.onSourceChange(source) },
             onRedraw = drawable::invalidateSelf,
         )
-        binding = Binding(scope, controller)
+        attachment = Attachment.Bound(scope, controller)
         view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
         controller.start(BlurRadius.ofPx(blurRadius), liveSnapshot, drawable.look.progress)
     }
 
     private fun rebind() {
-        if (binding == null) return
+        if (attachment !is Attachment.Bound) return
 
         unbind()
         bind()
     }
 
     private fun unbind() {
-        val binding = binding ?: return
-        this.binding = null
+        val bound = attachment as? Attachment.Bound ?: return
+        attachment = Attachment.Detached
 
         view.viewTreeObserver.removeOnPreDrawListener(beforeDraw)
-        binding.controller.release()
-        binding.scope.cancel()
+        bound.controller.release()
+        bound.scope.cancel()
     }
 }
 

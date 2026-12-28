@@ -20,21 +20,28 @@ internal class HostSnapshot(
     private val onChange: () -> Unit,
 ) {
 
-    var image: HostImage? = null
-        private set
+    private sealed interface Picture {
 
-    private var imageSigma = 0f
-    private var hasFallenBack = false
+        data object Awaited : Picture
+
+        class Blurred(val image: HostImage, val sigma: Float) : Picture
+
+        data object Missing : Picture
+    }
+
+    private var picture: Picture = Picture.Awaited
     private var unblurred: ImageBitmap? = null
     private var sigma = 0f
     private var work: Job? = null
     private var isCaptureWanted = false
 
+    val image: HostImage? get() = (picture as? Picture.Blurred)?.image
+
     val source: UnderlaySource
-        get() = when {
-            image != null -> UnderlaySource.Snapshot
-            hasFallenBack -> UnderlaySource.Fallback
-            else -> UnderlaySource.Pending
+        get() = when (picture) {
+            Picture.Awaited -> UnderlaySource.Pending
+            is Picture.Blurred -> UnderlaySource.Snapshot
+            Picture.Missing -> UnderlaySource.Fallback
         }
 
     private val isBusy: Boolean get() = work?.isActive == true
@@ -64,7 +71,7 @@ internal class HostSnapshot(
 
     fun reblur(sigma: Float) {
         this.sigma = sigma
-        if (isBusy || isImageUpToDate()) return
+        if (isBusy || isPictureUpToDate()) return
 
         val captured = unblurred ?: return
         replaceWork {
@@ -76,23 +83,22 @@ internal class HostSnapshot(
     fun discard() {
         work?.cancel()
         blur.clearCache()
-        image = null
+        picture = Picture.Awaited
         unblurred = null
-        hasFallenBack = false
         isCaptureWanted = false
     }
 
     private fun conceal() {
-        val hadFallenBack = source == UnderlaySource.Fallback
+        val wasMissing = picture == Picture.Missing
         discard()
-        hasFallenBack = true
+        picture = Picture.Missing
         isCaptureWanted = true
-        if (!hadFallenBack) onChange()
+        if (!wasMissing) onChange()
     }
 
     private fun startCapturing() = replaceWork { captureWhileWanted() }
 
-    private fun isImageUpToDate(): Boolean = image != null && imageSigma == sigma
+    private fun isPictureUpToDate(): Boolean = (picture as? Picture.Blurred)?.sigma == sigma
 
     private fun replaceWork(block: suspend () -> Unit) {
         work?.cancel()
@@ -126,12 +132,12 @@ internal class HostSnapshot(
 
     private suspend fun reblurIfOutdated() {
         val captured = unblurred ?: return
-        if (!isImageUpToDate()) blurUntilCaughtUp(captured)
+        if (!isPictureUpToDate()) blurUntilCaughtUp(captured)
     }
 
     private suspend fun blurUntilCaughtUp(captured: ImageBitmap) {
-        if (hasFallenBack) {
-            hasFallenBack = false
+        if (picture == Picture.Missing) {
+            picture = Picture.Awaited
             notifyChange()
         }
         do {
@@ -141,15 +147,14 @@ internal class HostSnapshot(
             if (blurred == null) {
                 fallBack()
             } else {
-                image = blurred
-                imageSigma = sigma
+                picture = Picture.Blurred(blurred, sigma)
                 notifyChange()
             }
         } while (sigma != this.sigma)
     }
 
     private suspend fun fallBack() {
-        hasFallenBack = true
+        if (picture == Picture.Awaited) picture = Picture.Missing
         notifyChange()
     }
 
