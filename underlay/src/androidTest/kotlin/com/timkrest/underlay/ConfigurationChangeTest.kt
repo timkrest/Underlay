@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ class ConfigurationChangeTest {
 
     private var hostColor by mutableStateOf(Color.Red)
     private var overlayView: View? = null
+    private val underlay = UnderlayState()
 
     @Volatile
     private var centerOnScreen: Offset? = null
@@ -50,10 +52,12 @@ class ConfigurationChangeTest {
                     Modifier
                         .size(BACKDROP_SIZE)
                         .reportCenterOnScreen { centerOnScreen = it }
-                        .blurredUnderlay(blurRadius = 16.dp, tint = TINT, fallback = BEHIND_THE_BACKDROP),
+                        .blurredUnderlay(blurRadius = 16.dp, tint = TINT, fallback = BEHIND_THE_BACKDROP, state = underlay),
                 )
             }
         }
+        compose.awaitOrFail({ "no snapshot, the source is ${underlay.source}" }) { underlay.source == UnderlaySource.Snapshot }
+        SystemClock.sleep(FADE_IN_MILLIS)
         awaitBackdropOf(Color.Red)
         hostColor = Color.Blue
         awaitHostOf(Color.Blue)
@@ -77,5 +81,9 @@ class ConfigurationChangeTest {
         val center = centerOnScreen ?: return false
 
         return screenshot().colorAt(center).matches(host.tinted(TINT))
+    }
+
+    private companion object {
+        const val FADE_IN_MILLIS = 300L
     }
 }

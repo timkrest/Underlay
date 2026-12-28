@@ -53,7 +53,6 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class ComposeCutoutTest {
@@ -333,8 +332,11 @@ class ComposeCutoutTest {
         assertShows("the target" to { target.center }, TARGET)
         assertShows("the edge inside the target" to { target.centerLeft + Offset(EDGE_PX, 0f) }, TARGET)
         assertShows("the host beside it" to { target.beside() }, HOST.tinted(TINT))
-        val besideTheEdge = screenshot().colorAt(target.centerLeft - Offset(EDGE_PX, 0f))
-        assertTrue(besideTheEdge.blue > BLED_BLUE, "nothing is blurred beside the target, it shows $besideTheEdge")
+        var besideTheEdge: Color? = null
+        compose.awaitOrFail({ "nothing is blurred beside the target, it shows $besideTheEdge" }) {
+            besideTheEdge = screenshot().colorAt(target.centerLeft - Offset(EDGE_PX, 0f))
+            besideTheEdge?.let { it.blue > BLED_BLUE } == true
+        }
     }
 
     private fun showDialogOverHost(
