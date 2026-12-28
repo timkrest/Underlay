@@ -15,9 +15,9 @@ import com.timkrest.underlay.snapshot.CaptureScale
 import com.timkrest.underlay.snapshot.HostColors
 
 @RequiresApi(Build.VERSION_CODES.S)
-internal class BlurredNode {
+internal class BlurredNode(name: String) {
 
-    private val node = RenderNode("UnderlayBlurredHost")
+    private val node = RenderNode(name)
     private var sigma = 0f
     private var colors = HostColors()
     private var content: Any? = null

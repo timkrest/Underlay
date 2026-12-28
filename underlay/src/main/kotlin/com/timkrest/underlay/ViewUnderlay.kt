@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.Insets
 import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
+import com.timkrest.underlay.edge.edgeLookOrNull
 import com.timkrest.underlay.snapshot.requireSaturation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -146,6 +147,18 @@ public class ViewUnderlay internal constructor(
         drawable.cutout = target?.let { UnderlayCutout(shape).apply { add(ViewCutoutTarget(it)) } }
     }
 
+    public fun setEdge(@Px width: Float, @Px refraction: Float, @Px blurRadius: Float) {
+        drawable.edge = edgeLookOrNull(
+            widthPx = requireEdgeLength("width", width),
+            refractionPx = requireEdgeLength("refraction", refraction),
+            blurRadiusPx = requireEdgeLength("blurRadius", blurRadius),
+        )
+    }
+
+    public fun removeEdge() {
+        drawable.edge = null
+    }
+
     public fun refresh() {
         binding?.controller?.recapture()
     }
@@ -171,6 +184,7 @@ public class ViewUnderlay internal constructor(
             scope = scope,
             shapeClip = { drawable.clipFor(IntSize(view.width, view.height), cutout = null) },
             cutout = { drawable.cutout },
+            edge = { drawable.edge },
             onSourceChange = { source -> onSourceChange?.onSourceChange(source) },
             onRedraw = drawable::invalidateSelf,
         )

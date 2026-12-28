@@ -70,6 +70,14 @@ background of a view goes on top of it. On API 31+ both join the blur in the nod
 A `Paint` holds one filter, so below API 31 and on a software canvas the matrix goes on the paint and
 the caller's filter on a layer around it.
 
+An `edge` is a second pass over the first. The same host, the copy or the live recording, is blurred
+once more in a node of its own with the edge's weaker radius, and an AGSL shader draws that node
+again along the edge. For each pixel the shader takes the nearest side or corner arc, moves the
+sample inwards along its normal by `refraction * bend²`, where `bend` falls from 1 at the edge to 0 at
+`width`, and fades the result out with a smoothstep of `bend`. The pass runs at a quarter of the size
+and in the coordinates of the overlay, so the edge turns and scales with it while the host stays put.
+A live host is recorded once for both passes.
+
 A live snapshot on API 31+ is not a copy. The overlay records the host's decor view at a quarter of
 its size into a `RenderNode`, which keeps references to the host's own render nodes, and draws it
 through a second node that carries the `RenderEffect` blur and covers only the overlay's area plus

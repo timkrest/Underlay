@@ -11,7 +11,9 @@ import android.view.Window
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.withMatrix
 import com.timkrest.underlay.blur.BlurredNode
+import com.timkrest.underlay.blur.OPAQUE
 import com.timkrest.underlay.snapshot.CaptureScale
+import com.timkrest.underlay.snapshot.GpuHostImage
 import com.timkrest.underlay.snapshot.HostColors
 import com.timkrest.underlay.snapshot.LiveHost
 import kotlin.math.ceil
@@ -29,11 +31,12 @@ private class RenderNodeLiveHost(
     private val decorView: View,
     private val overlay: View,
     private val mayShowHost: () -> Boolean,
-) : LiveHost {
+) : LiveHost,
+    GpuHostImage {
 
     private val hostContent = RenderNode("UnderlayHostContent")
-    private val blurredHost = BlurredNode()
-    private val regionUnderOverlay = Rect()
+    private val blurredHost = BlurredNode("UnderlayBlurredHost")
+    private val edgeOfHost = BlurredNode("UnderlayEdgeOfHost")
     private var hostFrame = 0
     private var drawnHostFrame: Int? = null
 
@@ -51,15 +54,11 @@ private class RenderNodeLiveHost(
         if (!canvas.isHardwareAccelerated) return
 
         catchUpWithHost()
-
-        val toWindow = decorView.matrixToScreen().fromScreenTo(decorView)
-        val fromWindow = toWindow.inverseOrNull() ?: return
-        if (!hostContent.hasDisplayList() || !placeRegionUnder(fromWindow.mappedOut(area))) return
-
-        blurredHost.recordIfNew(hostFrame, regionUnderOverlay) { drawRenderNode(hostContent) }
-        blurredHost.setEffect(sigma, colors)
-        canvas.withMatrix(toWindow) { blurredHost.draw(this, alpha) }
+        drawBlurred(blurredHost, sigma, canvas, area, colors, alpha)
     }
+
+    override fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, sigma: Float) =
+        drawBlurred(edgeOfHost, sigma, canvas, area, colors, OPAQUE)
 
     override fun recordIfMissing() {
         if (hasRecordedWholeHost()) return
@@ -70,7 +69,19 @@ private class RenderNodeLiveHost(
 
     override fun discard() {
         blurredHost.discard()
+        edgeOfHost.discard()
         hostContent.discardDisplayList()
+    }
+
+    private fun drawBlurred(node: BlurredNode, sigma: Float, canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) {
+        val toWindow = decorView.matrixToScreen().fromScreenTo(decorView)
+        val fromWindow = toWindow.inverseOrNull() ?: return
+        val region = regionUnder(fromWindow.mappedOut(area), sigma)
+        if (!hostContent.hasDisplayList() || region.isEmpty) return
+
+        node.recordIfNew(hostFrame, region) { drawRenderNode(hostContent) }
+        node.setEffect(sigma, colors)
+        canvas.withMatrix(toWindow) { node.draw(this, alpha) }
     }
 
     private fun catchUpWithHost() {
@@ -96,14 +107,15 @@ private class RenderNodeLiveHost(
         hostContent.endRecording()
     }
 
-    private fun placeRegionUnder(areaInDecorView: Rect): Boolean {
+    private fun regionUnder(areaInDecorView: Rect, sigma: Float): Rect {
         val reach = ceil(sigma * BLUR_REACH_IN_SIGMAS).toInt()
-        regionUnderOverlay.set(
+        val region = Rect(
             CaptureScale.snapshotFloor(areaInDecorView.left) - reach,
             CaptureScale.snapshotFloor(areaInDecorView.top) - reach,
             CaptureScale.snapshotCeil(areaInDecorView.right) + reach,
             CaptureScale.snapshotCeil(areaInDecorView.bottom) + reach,
         )
-        return regionUnderOverlay.intersect(0, 0, hostContent.width, hostContent.height)
+        val isOverHost = region.intersect(0, 0, hostContent.width, hostContent.height)
+        return if (isOverHost) region else Rect()
     }
 }

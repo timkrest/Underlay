@@ -4,6 +4,7 @@ package com.timkrest.underlay
 
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -23,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -45,6 +47,7 @@ class ShapedUnderlayTest {
 
     private val reported = CopyOnWriteArrayList<UnderlaySource>()
     private val shape: MutableState<Shape?> = mutableStateOf(CARD_SHAPE)
+    private val edge: MutableState<UnderlayEdge?> = mutableStateOf(null)
     private var window: Window? = null
     private var rootView: View? = null
 
@@ -95,6 +98,28 @@ class ShapedUnderlayTest {
             compose.runOnUiThread { checkNotNull(window).hasBlurBehind() }
         }
         assertEquals(UnderlaySource.SystemBlur, reported.last())
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    fun anEdgeTakesTheSnapshotWhileItIsSet() {
+        showInCardDialog(translucent = true)
+        awaitSource(UnderlaySource.SystemBlur)
+
+        compose.runOnIdle { edge.value = UnderlayEdge() }
+        awaitSource(UnderlaySource.Snapshot)
+
+        compose.runOnIdle { edge.value = null }
+        awaitSource(UnderlaySource.SystemBlur)
+    }
+
+    @Test
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.S_V2)
+    fun belowAndroid13AnEdgeLeavesTheSystemBlurAlone() {
+        edge.value = UnderlayEdge()
+        showInCardDialog(translucent = true)
+
+        awaitSource(UnderlaySource.SystemBlur)
     }
 
     @Test
@@ -174,6 +199,7 @@ class ShapedUnderlayTest {
         tint = TINT,
         fallback = BEHIND_THE_BACKDROP,
         shape = shape.value,
+        edge = edge.value,
         onSourceChange = { reported += it },
     )
 

@@ -11,11 +11,14 @@ version.
 
 - `saturation` on `Modifier.blurredUnderlay` and `ViewUnderlay`: makes the host in a `Snapshot` more
   or less colorful, so a photo keeps its color under a light tint. `SystemBlur` ignores it.
+- `edge` on `Modifier.blurredUnderlay` and `setEdge` on `ViewUnderlay`: the host refracts along the
+  edge of the underlay, as through the rim of a glass. API 33+; there an underlay with an edge uses
+  `Snapshot`.
 
 ### Changed
 
-- `Modifier.blurredUnderlay` takes `saturation` after `noise`: rebuild against this version, and name
-  the arguments that follow it.
+- `Modifier.blurredUnderlay` takes `saturation` and `edge` after `noise`: rebuild against this
+  version, and name the arguments that follow them.
 
 ## [0.9.0] - 2026-12-25
 

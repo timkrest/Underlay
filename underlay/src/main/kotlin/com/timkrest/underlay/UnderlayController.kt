@@ -4,7 +4,6 @@ package com.timkrest.underlay
 
 import android.graphics.Canvas
 import android.graphics.Matrix
-import android.graphics.Path
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewTreeObserver
@@ -16,10 +15,14 @@ import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.toSize
 import androidx.core.content.getSystemService
 import androidx.core.graphics.withClip
+import androidx.core.graphics.withMatrix
 import com.timkrest.underlay.backdrop.BlurArea
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.backdrop.UnderlayBackdrop
 import com.timkrest.underlay.blur.bestSnapshotBlurFor
+import com.timkrest.underlay.edge.EdgeLook
+import com.timkrest.underlay.edge.edgeLensOrNull
+import com.timkrest.underlay.snapshot.GpuHostImage
 import com.timkrest.underlay.snapshot.HostColors
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshot
@@ -31,6 +34,7 @@ import com.timkrest.underlay.window.crossWindowBlurOrNull
 import com.timkrest.underlay.window.fromScreenTo
 import com.timkrest.underlay.window.inverseOrNull
 import com.timkrest.underlay.window.isBlurReduced
+import com.timkrest.underlay.window.isDrawnOnTheGpu
 import com.timkrest.underlay.window.liveHostOrNull
 import com.timkrest.underlay.window.mapped
 import com.timkrest.underlay.window.mappedOut
@@ -45,8 +49,9 @@ internal class UnderlayController(
     ownWindow: Window?,
     scope: CoroutineScope,
     private val matrixToScreen: () -> Matrix = view::matrixToScreen,
-    private val shapeClip: () -> UnderlayClip?,
+    private val shapeClip: () -> UnderlayClip,
     private val cutout: () -> UnderlayCutout?,
+    private val edge: () -> EdgeLook?,
     private val onSourceChange: (UnderlaySource) -> Unit,
     private val onRedraw: () -> Unit,
 ) {
@@ -69,6 +74,7 @@ internal class UnderlayController(
         onChange = ::onBackdropChange,
         onLiveHostDrawn = liveRedraw::request,
     )
+    private val edgeLens = edgeLensOrNull()
     private val observedTree = view.viewTreeObserver
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
         onBeforeDraw()
@@ -101,7 +107,7 @@ internal class UnderlayController(
         source = null
     }
 
-    fun drawSnapshot(canvas: Canvas, area: Rect, clip: Path?, colors: HostColors, alpha: Int) {
+    fun drawSnapshot(canvas: Canvas, area: Rect, clip: UnderlayClip, colors: HostColors, alpha: Int) {
         val image = image ?: return
         val toHost = matrixToHost() ?: return
 
@@ -110,10 +116,16 @@ internal class UnderlayController(
         val imageAlpha = (fader.alpha * progress.snapshotOpacity(radius) * alpha).roundToInt()
         if (imageAlpha == 0) return
 
+        val areaInHost = toHost.mappedOut(area)
         canvas.withClip(area) {
-            if (clip != null) clipPath(clip)
-            concat(fromHost)
-            image.draw(this, toHost.mappedOut(area), colors, imageAlpha)
+            if (clip is UnderlayClip.Outlined) clipPath(clip.path)
+            withMatrix(fromHost) { image.draw(this, areaInHost, colors, imageAlpha) }
+            if (isHardwareAccelerated && image is GpuHostImage) {
+                drawEdge(IntSize(area.width(), area.height()), clip, imageAlpha) { sigma ->
+                    concat(fromHost)
+                    image.drawForTheEdge(this, areaInHost, colors, sigma)
+                }
+            }
         }
     }
 
@@ -135,6 +147,16 @@ internal class UnderlayController(
     fun setLive(isLive: Boolean) = backdrop.setLive(isLive)
 
     fun recapture() = backdrop.recapture()
+
+    private fun Canvas.drawEdge(size: IntSize, clip: UnderlayClip, alpha: Int, drawHost: Canvas.(sigma: Float) -> Unit) {
+        val look = edge() ?: return
+        val corners = clip.corners ?: return
+
+        edgeLens?.draw(this, size, corners, progress.edgeOf(look), progress.alphaOf(alpha), drawHost)
+    }
+
+    private fun drawsEdgeOver(clip: UnderlayClip): Boolean =
+        edgeLens != null && edge() != null && clip.corners != null && view.isDrawnOnTheGpu()
 
     private fun mayBlurHost(): Boolean = windows.mayShowHost() && !view.context.isBlurReduced()
 
@@ -173,13 +195,20 @@ internal class UnderlayController(
     }
 
     private fun blurArea(): BlurArea {
-        if (cutout() != null) return BlurArea.SnapshotOnly
+        val clip = shapeClip()
+        if (cutout() != null || drawsEdgeOver(clip)) return BlurArea.SnapshotOnly
 
-        val clip = shapeClip() ?: return BlurArea.BehindWindow
+        return when (clip) {
+            UnderlayClip.Bounds -> BlurArea.BehindWindow
+            is UnderlayClip.Outlined -> blurAreaUnder(clip)
+        }
+    }
+
+    private fun blurAreaUnder(clip: UnderlayClip.Outlined): BlurArea {
         val root = view.rootView
         val boundsInWindow = matrixToScreen().fromScreenTo(root).mapped(clip.size.toSize().toRect()).roundToIntRect()
 
-        return BlurArea.underShape(clip.uniformCornerRadiusPx, boundsInWindow, IntSize(root.width, root.height))
+        return BlurArea.underShape(clip.corners?.uniformPx, boundsInWindow, IntSize(root.width, root.height))
     }
 
     private fun matrixToHost(): Matrix? = windows.host?.let { matrixToScreen().fromScreenTo(it.decorView) }

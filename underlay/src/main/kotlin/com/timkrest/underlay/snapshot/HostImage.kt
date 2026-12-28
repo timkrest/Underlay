@@ -9,3 +9,8 @@ internal interface HostImage {
 
     fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int)
 }
+
+internal interface GpuHostImage : HostImage {
+
+    fun drawForTheEdge(canvas: Canvas, area: Rect, colors: HostColors, sigma: Float)
+}

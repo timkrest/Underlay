@@ -94,7 +94,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             bounds,
             controller,
             element.lookAt(progress),
-            clip?.path,
+            clip,
         )
         drawContent()
     }
@@ -109,6 +109,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             matrixToScreen = { requireLayoutCoordinates().matrixToScreen(view) },
             shapeClip = { clipFor(requireLayoutCoordinates().size, cutout = null) },
             cutout = { element.cutout },
+            edge = { element.edge?.lookIn(requireDensity()) },
             onSourceChange = ::onSourceReported,
             onRedraw = ::redraw,
         )
@@ -122,7 +123,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
         element.state?.withdraw(this)
     }
 
-    private fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip? =
+    private fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip =
         clips.clipFor(element.shape, size, requireDensity(), requireLayoutDirection(), cutout)
 
     private fun followObservedState() {

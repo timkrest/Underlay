@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.timkrest.underlay.blur.OPAQUE
+import com.timkrest.underlay.edge.EdgeLook
 
 internal class UnderlayDrawable(
     private val previousBackground: Drawable?,
@@ -45,14 +46,20 @@ internal class UnderlayDrawable(
             invalidateSelf()
         }
 
+    var edge: EdgeLook? = null
+        set(value) {
+            field = value
+            invalidateSelf()
+        }
+
     private val clips = UnderlayClipCache()
 
-    fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip? =
+    fun clipFor(size: IntSize, cutout: CutoutPlacement?): UnderlayClip =
         clips.clipFor(shape, size, PIXELS, LayoutDirection.Ltr, cutout)
 
     override fun draw(canvas: Canvas) {
         val clip = clipFor(IntSize(bounds.width(), bounds.height()), controller?.cutoutToDraw())
-        painter.draw(canvas, bounds, controller, look, clip?.path, drawableAlpha)
+        painter.draw(canvas, bounds, controller, look, clip, drawableAlpha)
     }
 
     override fun setAlpha(alpha: Int) {

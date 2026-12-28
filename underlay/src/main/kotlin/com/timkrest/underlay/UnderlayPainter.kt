@@ -5,7 +5,6 @@ package com.timkrest.underlay
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import androidx.annotation.ColorInt
 import com.timkrest.underlay.blur.OPAQUE
@@ -29,7 +28,7 @@ internal class UnderlayPainter {
         bounds: Rect,
         controller: UnderlayController?,
         look: UnderlayLook,
-        clip: Path?,
+        clip: UnderlayClip,
         alpha: Int = OPAQUE,
     ) {
         val source = controller?.source ?: UnderlaySource.Fallback
@@ -42,14 +41,14 @@ internal class UnderlayPainter {
 
     private fun hostColorsOf(look: UnderlayLook) = HostColors(look.progress.saturationOf(look.saturation), colorFilter)
 
-    private fun drawColor(canvas: Canvas, bounds: Rect, clip: Path?, @ColorInt color: Int, alpha: Int) {
+    private fun drawColor(canvas: Canvas, bounds: Rect, clip: UnderlayClip, @ColorInt color: Int, alpha: Int) {
         fill.color = color
         fill.alpha = fill.alpha * alpha / OPAQUE
-        fill.isAntiAlias = clip != null
+        fill.isAntiAlias = clip is UnderlayClip.Outlined
         canvas.drawArea(bounds, clip, fill)
     }
 
-    private fun drawGrain(canvas: Canvas, bounds: Rect, clip: Path?, noise: Float, alpha: Int) {
+    private fun drawGrain(canvas: Canvas, bounds: Rect, clip: UnderlayClip, noise: Float, alpha: Int) {
         val grain = grain ?: Grain.paint().also {
             it.colorFilter = colorFilter
             grain = it
@@ -58,7 +57,10 @@ internal class UnderlayPainter {
         canvas.drawArea(bounds, clip, grain)
     }
 
-    private fun Canvas.drawArea(bounds: Rect, clip: Path?, paint: Paint) {
-        if (clip == null) drawRect(bounds, paint) else drawPath(clip, paint)
+    private fun Canvas.drawArea(bounds: Rect, clip: UnderlayClip, paint: Paint) {
+        when (clip) {
+            UnderlayClip.Bounds -> drawRect(bounds, paint)
+            is UnderlayClip.Outlined -> drawPath(clip.path, paint)
+        }
     }
 }

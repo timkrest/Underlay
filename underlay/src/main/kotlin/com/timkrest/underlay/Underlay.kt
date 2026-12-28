@@ -20,6 +20,7 @@ public fun Modifier.blurredUnderlay(
     shape: Shape? = null,
     noise: Float = 0f,
     saturation: Float = 1f,
+    edge: UnderlayEdge? = null,
     progress: (() -> Float)? = null,
     cutout: UnderlayCutout? = null,
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
@@ -33,6 +34,7 @@ public fun Modifier.blurredUnderlay(
         shape = shape,
         noise = requireNoise(noise),
         saturation = requireSaturation(saturation),
+        edge = edge,
         progress = progress,
         cutout = cutout,
         onSourceChange = onSourceChange,
@@ -47,6 +49,7 @@ internal data class UnderlayElement(
     val shape: Shape?,
     val noise: Float,
     val saturation: Float,
+    val edge: UnderlayEdge?,
     val progress: (() -> Float)?,
     val cutout: UnderlayCutout?,
     val onSourceChange: ((UnderlaySource) -> Unit)?,
@@ -72,6 +75,7 @@ internal data class UnderlayElement(
             shape == other.shape &&
             noise == other.noise &&
             saturation == other.saturation &&
+            edge == other.edge &&
             cutout === other.cutout
 
     override fun InspectorInfo.inspectableProperties() {
@@ -84,6 +88,7 @@ internal data class UnderlayElement(
         properties["shape"] = shape
         properties["noise"] = noise
         properties["saturation"] = saturation
+        properties["edge"] = edge
         properties["progress"] = progress
         properties["cutout"] = cutout
     }

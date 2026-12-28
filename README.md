@@ -67,8 +67,9 @@ with `FLAG_BLUR_BEHIND` on API 31+, with a blurred snapshot everywhere else. Com
   nothing in it marked.
 - The backdrop can [follow the screen behind](#state-and-refresh) as it scrolls or animates.
 - The blur can [follow a gesture](#following-a-gesture), such as predictive back.
-- The backdrop can take a [shape, a grain and more or less color](#shape-grain-and-saturation), and
-  [one element](#keeping-an-element-sharp) can stay sharp.
+- The backdrop can take a [shape, a grain and more or less color](#shape-grain-and-saturation) and
+  [refract along its edge](#refraction-along-the-edge), and [one element](#keeping-an-element-sharp)
+  can stay sharp.
 - "Reduce blur effects" and `FLAG_SECURE` are respected.
 
 ## Sources
@@ -131,7 +132,7 @@ Modifier.blurredUnderlay(24.dp, tint, fallback, progress = { 1f - offset.value /
 
 `progress`, from 0 to 1, scales the radius and the opacity of everything the underlay draws, so the
 blur follows a drag, predictive back or an enter animation. `saturation` moves with it, from 1 to its
-own value. The lambda is read outside composition: a new value redraws the underlay and recomposes
+own value, and `edge` refracts and blurs in proportion. The lambda is read outside composition: a new value redraws the underlay and recomposes
 nothing. Values past either end are clamped, `NaN` counts as 0.
 
 Below API 31 the CPU blurs each radius, and the blur may trail the finger by a frame or two.
@@ -169,6 +170,30 @@ it is, and more than 1 brings back the color a light `tint` washes out. The tint
 `fallback` don't change. The system blur can't change colors, so `saturation` has no effect under
 `SystemBlur` and doesn't move the underlay to `Snapshot`. A value that is negative or not finite
 throws.
+
+## Refraction along the edge
+
+```kotlin
+val glass = RoundedCornerShape(28.dp)
+
+Modifier.clip(glass).blurredUnderlay(16.dp, tint, fallback, shape = glass, edge = UnderlayEdge())
+```
+
+With an `edge` the host shows through more clearly along the edge of the underlay and is pulled
+inwards, as through the rim of a glass:
+
+- `width`, 14 dp by default, is how far in from the edge the effect reaches. It fades out on the way
+  and stops at half the shorter side of the underlay.
+- `refraction`, 10 dp, is how far the host is shifted at the very edge.
+- `blurRadius`, 2 dp, is the blur of the host there, in place of the underlay's own.
+
+A length that is negative or not finite throws. The edge follows the `shape`: a rectangle or a
+rounded one, whose corners may differ but have to be round. Any other shape gets no edge, and without
+a `shape` it runs along the bounds of the composable.
+
+The edge needs a `RuntimeShader`, so it is drawn on API 33+ and not on a software canvas. The system
+blur can't refract, so where the edge is drawn the underlay uses `Snapshot` or `Fallback`; where it
+isn't, `edge` changes nothing.
 
 ## Keeping an element sharp
 
@@ -218,6 +243,8 @@ The call returns a `ViewUnderlay`:
 - `cornerRadius`, in pixels, stands in for `shape`. For `SystemBlur` under it a View `Dialog` also
   needs `overlayWindow = dialog.window`; a window that doesn't hold the view is ignored. A
   `PopupWindow` with a `cornerRadius` always uses `Snapshot`.
+- `setEdge(width, refraction, blurRadius)`, in pixels, refracts the host along the edge,
+  `removeEdge()` ends it.
 - `setCutout(target, cornerRadius)` cuts out a view of the host, `setCutout(null)` ends it.
 - `remove()` restores the old background. Setting another background takes the underlay off too.
 
