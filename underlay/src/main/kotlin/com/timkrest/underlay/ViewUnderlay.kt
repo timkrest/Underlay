@@ -146,6 +146,7 @@ public class ViewUnderlay internal constructor(
     public var onLuminanceChange: OnLuminanceChangeListener? = null
         set(value) {
             field = value
+            controller?.setMeasured(false)
             controller?.setMeasured(value != null)
         }
 

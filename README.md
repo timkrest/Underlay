@@ -136,13 +136,16 @@ Box(Modifier.blurredUnderlay(16.dp, tint, fallback, onLuminanceChange = { lumina
 
 `onLuminanceChange` gets the relative luminance of what the underlay draws, from 0, black, to 1,
 white, on the scale of `Color.luminance()`. Black text has more contrast than white above 0.18. It is
-one number for the whole underlay: the average color of the host under its bounds, with the grain and
-the tint over it as they are at the end of a gesture.
+an estimate, one number for the whole underlay: the average color of the host under its bounds on the
+screen, with the saturation, the grain and the tint as they are at the end of a gesture. A
+`ColorFilter` on the background of a view doesn't count.
 
 It is called once the host has been measured and then on every change, at most twice a second while
-the host or the overlay moves. A `Fallback` reports the luminance of `fallback`. Under `SystemBlur`
-and a live snapshot the host is captured just to be measured, so leave the callback out when you
-don't need it. A `FLAG_SECURE` host under `SystemBlur` can't be captured and reports nothing.
+the host or the overlay moves. A `Fallback` reports the luminance of `fallback` with the grain.
+
+Under `SystemBlur` and a live snapshot the host is captured just to be measured, so leave the callback
+out when you don't need it. Under `SystemBlur` nothing is reported where there is no host to capture:
+over a `FLAG_SECURE` window and from a translucent activity.
 
 ## Following a gesture
 
@@ -204,12 +207,12 @@ Modifier.clip(glass).blurredUnderlay(16.dp, tint, fallback, shape = glass, edge 
 With an `edge` the host shows through more clearly along the edge of the underlay and is pulled
 inwards, as through the rim of a glass:
 
-- `width`, 14 dp by default, is how far in from the edge the effect reaches. It fades out on the way
-  and stops at half the shorter side of the underlay.
+- `width`, 14 dp by default, is how far in from the edge the effect reaches, fading out on the way.
 - `refraction`, 10 dp, is how far the host is shifted at the very edge.
 - `blurRadius`, 2 dp, is the blur of the host there, in place of the underlay's own.
 
-A length that is negative or not finite throws. The edge follows the `shape`: a rectangle or a
+`width` and `refraction` stop at half the shorter side of the underlay. A length that is negative or
+not finite throws. The edge follows the `shape`: a rectangle or a
 rounded one, whose corners may differ but have to be round. Any other shape gets no edge, and without
 a `shape` it runs along the bounds of the composable.
 
@@ -277,7 +280,8 @@ The call returns a `ViewUnderlay`:
   window: `SystemBlur` blurs everything behind the window, `Snapshot` only the composable. A Compose
   `Dialog` window isn't full-screen by default; the `DialogProperties` in the first snippet make it
   so.
-- The snapshot is always of the activity window, even under a dialog opened over another dialog.
+- The snapshot is always of the activity window, even under a dialog opened over another dialog, and
+  the luminance is measured on it too.
 - A translucent activity has no host: without `SystemBlur` it draws `fallback`.
 - An overlay inside the activity window always draws `fallback`. Use an in-window blur library
   there.

@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay
 
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.widget.PopupWindow
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -21,6 +23,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -28,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
+import kotlin.test.assertEquals
 
 @RunWith(AndroidJUnit4::class)
 class LuminanceTest {
@@ -90,6 +96,36 @@ class LuminanceTest {
     }
 
     @Test
+    fun aHostTurningSecureUnderTheSystemBlurIsNoLongerReported() {
+        assumeTrue("cross-window blur is off on this device", isCrossWindowBlurEnabled())
+        showOverlay(inInsecurePopup)
+        awaitLuminance(1f)
+
+        compose.runOnUiThread { compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        hostColor = Color.Black
+        SystemClock.sleep(LONGER_THAN_A_MEASUREMENT_MILLIS)
+        tint = Color.Black.copy(alpha = 0.5f)
+        SystemClock.sleep(LONGER_THAN_A_MEASUREMENT_MILLIS)
+
+        assertEquals(1f, luminances.last(), TOLERANCE, "reported $luminances")
+    }
+
+    @Test
+    fun aNewListenerOfAViewHearsTheLuminanceToo() {
+        val underlay = compose.runOnUiThread {
+            View(compose.activity).also(compose.activity::setContentView)
+                .blurredUnderlay(BLUR_PX, Color.Transparent.toArgb(), FALLBACK.toArgb())
+        }
+        compose.runOnUiThread { underlay.onLuminanceChange = ViewUnderlay.OnLuminanceChangeListener { luminances += it } }
+        awaitLuminance(FALLBACK.luminance())
+        luminances.clear()
+
+        compose.runOnUiThread { underlay.onLuminanceChange = ViewUnderlay.OnLuminanceChangeListener { luminances += it } }
+
+        awaitLuminance(FALLBACK.luminance())
+    }
+
+    @Test
     fun theFallbackReportsItsOwnColor() {
         showOverlay({ content -> content() })
 
@@ -147,6 +183,10 @@ class LuminanceTest {
 
     private companion object {
         val FALLBACK = Color(0xFF808080)
+        val inInsecurePopup: Overlay = { content ->
+            Popup(properties = PopupProperties(securePolicy = SecureFlagPolicy.SecureOff)) { content() }
+        }
+        const val LONGER_THAN_A_MEASUREMENT_MILLIS = 1_500L
         const val BLUR_PX = 16f
         const val CONTENT_PX = 120
         const val TOLERANCE = 0.02f

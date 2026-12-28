@@ -78,7 +78,7 @@ internal class UnderlayController(
         onLiveHostDrawn = liveRedraw::request,
         onHostDrawn = { luminance?.measure() },
     )
-    private val edgeLens = edgeLensOrNull()
+    private val edgeLens = edgeLensOrNull(view)
     private val observedTree = view.viewTreeObserver
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
         onBeforeDraw()

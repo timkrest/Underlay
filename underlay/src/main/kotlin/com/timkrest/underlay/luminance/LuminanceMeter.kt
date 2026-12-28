@@ -42,11 +42,13 @@ internal class LuminanceMeter(
     private suspend fun measureHost() {
         val area = areaInHost()
         measuredArea = area
-        if (area == null) return
-
-        val pixels = hostPixels() ?: return
-        hostColor = withContext(Dispatchers.Default) { pixels.averageColorUnder(area) } ?: return
+        hostColor = if (area == null) null else colorUnder(area)
         report()
+    }
+
+    private suspend fun colorUnder(area: Rect): Color? {
+        val pixels = hostPixels() ?: return null
+        return withContext(Dispatchers.Default) { pixels.averageColorUnder(area) }
     }
 
     private fun report() {

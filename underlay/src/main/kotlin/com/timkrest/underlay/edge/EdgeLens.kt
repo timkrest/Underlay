@@ -7,12 +7,14 @@ import android.graphics.RenderEffect
 import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.os.Build
+import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import androidx.core.graphics.withScale
 import com.timkrest.underlay.blur.OPAQUE
 import com.timkrest.underlay.snapshot.CaptureScale
+import com.timkrest.underlay.window.isDrawnOnTheGpu
 
 private const val HOST = "host"
 private const val TO_SNAPSHOT = 1f / CaptureScale.DOWNSCALE
@@ -22,8 +24,11 @@ internal interface EdgeLens {
     fun draw(canvas: Canvas, size: IntSize, corners: CornerRadii, look: EdgeLook, alpha: Int, drawHost: Canvas.(sigma: Float) -> Unit)
 }
 
-internal fun edgeLensOrNull(): EdgeLens? =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShaderLens() else null
+internal fun edgeLensOrNull(overlay: View): EdgeLens? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !overlay.isDrawnOnTheGpu()) return null
+
+    return RuntimeShaderLens()
+}
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class RuntimeShaderLens : EdgeLens {
@@ -49,11 +54,11 @@ private class RuntimeShaderLens : EdgeLens {
 
     private fun refractionOf(size: IntSize, corners: CornerRadii, look: EdgeLook): RenderEffect {
         val radii = corners.fittedInto(size.toSize()) * TO_SNAPSHOT
-        val width = look.widthPx.coerceAtMost(minOf(size.width, size.height) / 2f)
+        val furthestPx = minOf(size.width, size.height) / 2f
         shader.setFloatUniform("size", size.width * TO_SNAPSHOT, size.height * TO_SNAPSHOT)
         shader.setFloatUniform("radii", radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft)
-        shader.setFloatUniform("edgeWidth", width * TO_SNAPSHOT)
-        shader.setFloatUniform("refraction", look.refractionPx * TO_SNAPSHOT)
+        shader.setFloatUniform("edgeWidth", look.widthPx.coerceAtMost(furthestPx) * TO_SNAPSHOT)
+        shader.setFloatUniform("refraction", look.refractionPx.coerceAtMost(furthestPx) * TO_SNAPSHOT)
         return RenderEffect.createRuntimeShaderEffect(shader, HOST)
     }
 }

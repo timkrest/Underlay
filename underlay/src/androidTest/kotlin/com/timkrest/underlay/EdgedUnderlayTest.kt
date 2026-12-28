@@ -5,6 +5,7 @@ package com.timkrest.underlay
 import android.app.Dialog
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -35,11 +37,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.sqrt
+import kotlin.test.assertEquals
 
 @RunWith(AndroidJUnit4::class)
 class EdgedUnderlayTest {
@@ -58,6 +62,7 @@ class EdgedUnderlayTest {
     private var compositing by mutableStateOf(CompositingStrategy.Auto)
     private val reported = CopyOnWriteArrayList<UnderlaySource>()
     private var center = Offset.Unspecified
+    private lateinit var content: View
     private var dismiss: () -> Unit = {}
 
     @After
@@ -86,7 +91,8 @@ class EdgedUnderlayTest {
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun theEdgeOfATurnedOverlayTurnsWithIt() {
-        rotation = 90f
+        rotation = 45f
+        bandWidth = OVERLAY_PX / 4f
         assertRefractsAlongTheEdgeOnly(liveSnapshot = false)
     }
 
@@ -96,6 +102,15 @@ class EdgedUnderlayTest {
         scale = 0.5f
         bandWidth = BAND_PX * scale
         assertRefractsAlongTheEdgeOnly(liveSnapshot = false)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    fun aRefractionStrongerThanTheOverlayIsWideStaysInsideIt() {
+        edge = UnderlayEdge(EDGE_WIDTH_PX.toDp(), (OVERLAY_PX * 4f).toDp(), 0f.toDp())
+        showOverlay(liveSnapshot = false)
+
+        assertShows("the edge", AT_THE_EDGE, INSIDE)
     }
 
     @Test
@@ -145,6 +160,7 @@ class EdgedUnderlayTest {
 
     @Test
     fun anEdgeOnASoftwareLayerIsLeftOut() {
+        systemBlur.switchOff()
         val underlay = showView(View.LAYER_TYPE_SOFTWARE)
 
         compose.runOnUiThread { underlay.setEdge(EDGE_WIDTH_PX, REFRACTION_PX, 0f) }
@@ -155,6 +171,7 @@ class EdgedUnderlayTest {
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun aViewTakesItsEdgeOnAndOff() {
+        systemBlur.switchOff()
         val underlay = showView(View.LAYER_TYPE_NONE)
         assertShows("the band under no edge", AT_THE_EDGE, BAND)
 
@@ -163,6 +180,20 @@ class EdgedUnderlayTest {
 
         compose.runOnUiThread { underlay.removeEdge() }
         assertShows("the band under a removed edge", AT_THE_EDGE, BAND)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    fun anEdgeOfAViewAttachedOnASoftwareLayerLeavesTheSystemBlurAlone() {
+        assumeTrue("cross-window blur is off on this device", isCrossWindowBlurEnabled())
+        val underlay = showView(View.LAYER_TYPE_SOFTWARE)
+        compose.runOnUiThread { underlay.setEdge(EDGE_WIDTH_PX, REFRACTION_PX, 0f) }
+        compose.awaitOrFail({ "the source is ${underlay.source}" }) { underlay.source == UnderlaySource.SystemBlur }
+
+        compose.runOnUiThread { content.setLayerType(View.LAYER_TYPE_NONE, null) }
+        SystemClock.sleep(SETTLE_MILLIS)
+
+        assertEquals(UnderlaySource.SystemBlur, compose.runOnUiThread { underlay.source })
     }
 
     private fun assertRefractsAlongTheEdgeOnly(liveSnapshot: Boolean) {
@@ -242,12 +273,11 @@ class EdgedUnderlayTest {
     }
 
     private fun showView(layerType: Int): ViewUnderlay {
-        systemBlur.switchOff()
         compose.setContent { Host() }
         compose.waitForIdle()
 
         return compose.runOnUiThread {
-            val content = View(compose.activity).apply { setLayerType(layerType, null) }
+            content = View(compose.activity).apply { setLayerType(layerType, null) }
             val underlay = content.blurredUnderlay(BLUR_PX, Color.Transparent.toArgb(), FALLBACK.toArgb())
             val dialog = Dialog(compose.activity).apply {
                 setContentView(content, ViewGroup.LayoutParams(OVERLAY_PX, OVERLAY_PX))
@@ -261,10 +291,15 @@ class EdgedUnderlayTest {
         }
     }
 
+    private fun Offset.turned(degrees: Float): Offset {
+        val turn = Matrix().apply { rotateZ(degrees) }
+        return turn.map(this)
+    }
+
     private fun assertShows(name: String, fromTheCenter: Offset, expected: Color) {
         var shown: Color? = null
         compose.awaitOrFail({ "expected $expected at $name, it shows $shown, reported $reported" }) {
-            shown = center.takeIf { it != Offset.Unspecified }?.let { screenshot().colorAt(it + fromTheCenter * scale) }
+            shown = center.takeIf { it != Offset.Unspecified }?.let { screenshot().colorAt(it + fromTheCenter.turned(rotation) * scale) }
             shown?.matches(expected) == true
         }
     }
@@ -283,6 +318,7 @@ class EdgedUnderlayTest {
         const val BESIDE_THE_CENTER_PX = 24f
         const val CHILD_PX = 16
         const val CORNER_PX = 80f
+        const val SETTLE_MILLIS = 500L
         const val JUST_INSIDE_PX = 6f
         val AT_THE_EDGE = Offset(JUST_INSIDE_PX - OVERLAY_PX / 2f, 0f)
         val AT_THE_ROUND_CORNER = Offset(1f, 1f) *
