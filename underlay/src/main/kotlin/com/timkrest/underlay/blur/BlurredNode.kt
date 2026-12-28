@@ -20,20 +20,18 @@ internal class BlurredNode {
     private val node = RenderNode("UnderlayBlurredHost")
     private var sigma = 0f
     private var colors = HostColors()
+    private var content: Any? = null
     private var isEffectOfOldContent = false
 
-    fun isRecordedOver(region: Rect): Boolean = node.hasDisplayList() &&
-        node.left == region.left &&
-        node.top == region.top &&
-        node.right == region.right &&
-        node.bottom == region.bottom
+    fun recordIfNew(content: Any, region: Rect, drawContent: RecordingCanvas.() -> Unit) {
+        if (content == this.content && isRecordedOver(region)) return
 
-    fun record(region: Rect, drawHost: RecordingCanvas.() -> Unit) {
+        this.content = content
         node.setPosition(region)
 
         val recording = node.beginRecording()
         recording.translate(-region.left.toFloat(), -region.top.toFloat())
-        recording.drawHost()
+        recording.drawContent()
         node.endRecording()
         isEffectOfOldContent = true
     }
@@ -52,7 +50,16 @@ internal class BlurredNode {
         canvas.withScale(CaptureScale.DOWNSCALE.toFloat(), CaptureScale.DOWNSCALE.toFloat()) { drawRenderNode(node) }
     }
 
-    fun discard() = node.discardDisplayList()
+    fun discard() {
+        node.discardDisplayList()
+        content = null
+    }
+
+    private fun isRecordedOver(region: Rect): Boolean = node.hasDisplayList() &&
+        node.left == region.left &&
+        node.top == region.top &&
+        node.right == region.right &&
+        node.bottom == region.bottom
 }
 
 @RequiresApi(Build.VERSION_CODES.S)

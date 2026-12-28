@@ -34,7 +34,8 @@ private class RenderNodeLiveHost(
     private val hostContent = RenderNode("UnderlayHostContent")
     private val blurredHost = BlurredNode()
     private val regionUnderOverlay = Rect()
-    private var isStale = true
+    private var hostFrame = 0
+    private var drawnHostFrame: Int? = null
 
     override var sigma = 0f
 
@@ -43,25 +44,19 @@ private class RenderNodeLiveHost(
     override val isHidden: Boolean get() = mayShowHost() && !decorView.isDrawable()
 
     override fun markStale() {
-        isStale = true
+        hostFrame++
     }
 
     override fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) {
         if (!canvas.isHardwareAccelerated) return
 
-        val hostHasUndrawnChanges = decorView.isDirty
-        val isRecordingDue = !hasRecordedWholeHost() || (isStale && !hostHasUndrawnChanges)
-        if (isRecordingDue && !decorView.isLayoutRequested) recordHostContent()
-        if (hostHasUndrawnChanges) decorView.invalidate()
+        catchUpWithHost()
 
         val toWindow = decorView.matrixToScreen().fromScreenTo(decorView)
         val fromWindow = toWindow.inverseOrNull() ?: return
         if (!hostContent.hasDisplayList() || !placeRegionUnder(fromWindow.mappedOut(area))) return
 
-        if (isStale || !blurredHost.isRecordedOver(regionUnderOverlay)) {
-            blurredHost.record(regionUnderOverlay) { drawRenderNode(hostContent) }
-        }
-        isStale = false
+        blurredHost.recordIfNew(hostFrame, regionUnderOverlay) { drawRenderNode(hostContent) }
         blurredHost.setEffect(sigma, colors)
         canvas.withMatrix(toWindow) { blurredHost.draw(this, alpha) }
     }
@@ -76,6 +71,14 @@ private class RenderNodeLiveHost(
     override fun discard() {
         blurredHost.discard()
         hostContent.discardDisplayList()
+    }
+
+    private fun catchUpWithHost() {
+        val hostHasUndrawnChanges = decorView.isDirty
+        val isRecordingDue = !hasRecordedWholeHost() || (drawnHostFrame != hostFrame && !hostHasUndrawnChanges)
+        if (isRecordingDue && !decorView.isLayoutRequested) recordHostContent()
+        if (hostHasUndrawnChanges) decorView.invalidate()
+        drawnHostFrame = hostFrame
     }
 
     private fun hasRecordedWholeHost(): Boolean = hostContent.hasDisplayList() &&

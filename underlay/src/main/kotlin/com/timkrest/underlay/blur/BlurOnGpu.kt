@@ -18,31 +18,20 @@ import com.timkrest.underlay.snapshot.paintUntouchedByForceDark
 internal class BlurOnGpu : SnapshotBlur {
 
     private val blurredCapture = BlurredNode()
-    private var recorded: Bitmap? = null
 
     override suspend fun blur(capture: ImageBitmap, sigma: Float): HostImage = BlurredWhenDrawn(capture.asAndroidBitmap(), sigma)
 
-    override fun clearCache() {
-        blurredCapture.discard()
-        recorded = null
-    }
-
-    private fun recordIfNew(capture: Bitmap) {
-        val region = Rect(0, 0, capture.width, capture.height)
-        if (capture === recorded && blurredCapture.isRecordedOver(region)) return
-
-        blurredCapture.record(region) { drawRect(region, capture.paintUntouchedByForceDark()) }
-        recorded = capture
-    }
+    override fun clearCache() = blurredCapture.discard()
 
     private inner class BlurredWhenDrawn(private val capture: Bitmap, private val sigma: Float) : HostImage {
 
+        private val region = Rect(0, 0, capture.width, capture.height)
         private val onSoftwareCanvas by lazy(LazyThreadSafetyMode.NONE) { capture.blurredImage(sigma) }
 
         override fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) {
             if (!canvas.isHardwareAccelerated) return onSoftwareCanvas.draw(canvas, area, colors, alpha)
 
-            recordIfNew(capture)
+            blurredCapture.recordIfNew(capture, region) { drawRect(region, capture.paintUntouchedByForceDark()) }
             blurredCapture.setEffect(sigma, colors)
             blurredCapture.draw(canvas, alpha)
         }
