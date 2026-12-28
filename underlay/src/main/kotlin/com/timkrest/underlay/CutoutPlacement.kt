@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import android.graphics.Matrix
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Shape
@@ -14,21 +15,22 @@ internal data class CutoutPlacement private constructor(
     val shape: Shape,
     val frame: ShapeFrame,
     val matrix: Matrix,
-    val visible: Rect,
+    val clipCorners: List<Offset>?,
 ) {
 
-    val bounds: Rect get() = matrix.mapped(frame.size.toSize().toRect())
-
     fun mappedBy(next: Matrix): CutoutPlacement =
-        copy(matrix = Matrix(matrix).apply { postConcat(next) }, visible = next.mapped(visible))
+        copy(matrix = Matrix(matrix).apply { postConcat(next) }, clipCorners = clipCorners?.let(next::mapped))
 
     companion object {
 
         fun orNull(shape: Shape, frame: ShapeFrame, matrix: Matrix, visibleArea: Rect): CutoutPlacement? {
-            val visible = matrix.mapped(frame.size.toSize().toRect()).intersect(visibleArea)
+            val bounds = matrix.mapped(frame.size.toSize().toRect())
+            val visible = bounds.intersect(visibleArea)
             if (visible.isEmpty) return null
 
-            return CutoutPlacement(shape, frame, matrix, visible)
+            return CutoutPlacement(shape, frame, matrix, clipCorners = if (visible == bounds) null else visible.corners())
         }
+
+        private fun Rect.corners(): List<Offset> = listOf(topLeft, topRight, bottomRight, bottomLeft)
     }
 }

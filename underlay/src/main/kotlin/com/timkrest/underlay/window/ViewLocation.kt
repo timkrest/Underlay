@@ -58,6 +58,9 @@ internal fun Matrix.mapped(rect: Rect): Rect {
     return Rect(mapped.left, mapped.top, mapped.right, mapped.bottom)
 }
 
+internal fun Matrix.mapped(points: List<Offset>): List<Offset> =
+    points.toPoints().also(::mapPoints).asList().chunked(2) { (x, y) -> Offset(x, y) }
+
 internal fun Matrix.mappedOut(area: AndroidRect): AndroidRect =
     AndroidRect().also { mapped(area.toComposeRect()).toAndroidRectF().roundOut(it) }
 

@@ -3,6 +3,7 @@
 package com.timkrest.underlay
 
 import android.graphics.Matrix
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.Density
@@ -10,6 +11,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toIntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.timkrest.underlay.window.mapped
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -21,19 +23,17 @@ import kotlin.test.assertNull
 class CutoutPlacementTest {
 
     @Test
-    fun aTargetInFullViewIsVisibleOverItsWholeBounds() {
+    fun aTargetInFullViewIsNotClipped() {
         val placement = assertNotNull(placement(visibleArea = SCREEN))
 
-        assertEquals(TARGET, placement.bounds)
-        assertEquals(TARGET, placement.visible)
+        assertNull(placement.clipCorners)
     }
 
     @Test
-    fun aHalfClippedTargetKeepsItsBoundsAndShowsTheRest() {
+    fun aHalfClippedTargetIsClippedToTheRest() {
         val placement = assertNotNull(placement(visibleArea = SCREEN.copy(top = 250f)))
 
-        assertEquals(TARGET, placement.bounds)
-        assertEquals(TARGET.copy(top = 250f), placement.visible)
+        assertEquals(listOf(Offset(100f, 250f), Offset(300f, 250f), Offset(300f, 300f), Offset(100f, 300f)), placement.clipCorners)
     }
 
     @Test
@@ -56,8 +56,17 @@ class CutoutPlacementTest {
 
         val placement = assertNotNull(placement(visibleArea = SCREEN.copy(top = 250f))).mappedBy(screenToOverlay)
 
-        assertEquals(Rect(120f, 280f, 520f, 480f), placement.bounds)
-        assertEquals(Rect(120f, 380f, 520f, 480f), placement.visible)
+        assertEquals(Offset(120f, 280f), listOf(Offset.Zero).let(placement.matrix::mapped).single())
+        assertEquals(listOf(Offset(120f, 380f), Offset(520f, 380f), Offset(520f, 480f), Offset(120f, 480f)), placement.clipCorners)
+    }
+
+    @Test
+    fun theClipOfAPlacementTurnsWithTheOverlay() {
+        val quarterTurn = Matrix().apply { setSinCos(1f, 0f) }
+
+        val placement = assertNotNull(placement(visibleArea = SCREEN.copy(top = 250f))).mappedBy(quarterTurn)
+
+        assertEquals(listOf(Offset(-250f, 100f), Offset(-250f, 300f), Offset(-300f, 300f), Offset(-300f, 100f)), placement.clipCorners)
     }
 
     @Test

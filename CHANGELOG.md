@@ -11,6 +11,7 @@ version.
 
 - A `refresh()` on every frame froze the `Snapshot` until the calls stopped.
 - An overlay with `liveSnapshot` dismissed from an `OnDrawListener` of the host crashed the app.
+- A cutout under a rotated overlay also uncovered the part of the element that the host clips.
 
 ## [0.10.0] - 2026-12-28
 

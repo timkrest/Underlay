@@ -158,6 +158,17 @@ class ViewCutoutTest {
     }
 
     @Test
+    fun aRotatedOverlayCutsOutOnlyWhatShowsOfTheTarget() {
+        assumeTrue("Android 7.0 does not turn a path clip with its view", Build.VERSION.SDK_INT != Build.VERSION_CODES.N)
+        compose.runOnUiThread { target.clipBounds = Rect(0, 0, targetSide, targetSide / 2) }
+        showTheOverlay(rotation = 45f)
+        val center = targetCenter()
+
+        assertShows("the visible half", center - Offset(0f, half / 2), TARGET)
+        assertShows("the host in place of the clipped half", center + Offset(0f, half / 2), HOST.tinted(TINT))
+    }
+
+    @Test
     fun aHiddenOrRemovedTargetLeavesNoCutout() {
         showTheOverlay()
         val center = targetCenter()
@@ -221,10 +232,15 @@ class ViewCutoutTest {
         }
     }
 
-    private fun showTheOverlay(cutoutRadius: Float = 0f, cornerRadius: Float? = null, systemBlurAllowed: Boolean = false) {
+    private fun showTheOverlay(
+        cutoutRadius: Float = 0f,
+        cornerRadius: Float? = null,
+        rotation: Float = 0f,
+        systemBlurAllowed: Boolean = false,
+    ) {
         if (!systemBlurAllowed) systemBlur.switchOff()
         compose.runOnUiThread {
-            val overlay = View(compose.activity)
+            val overlay = View(compose.activity).apply { this.rotation = rotation }
             underlay = overlay.blurredUnderlay(blur, TINT.toArgb(), Color.Yellow.toArgb()) { reported += it }
             underlay.cornerRadius = cornerRadius
             underlay.setCutout(target, cutoutRadius)

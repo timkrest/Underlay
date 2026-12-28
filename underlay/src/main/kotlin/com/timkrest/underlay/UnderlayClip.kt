@@ -6,6 +6,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
@@ -74,9 +75,15 @@ internal data class RoundedRectangle(val cornerRadiusPx: Float) : Shape {
 private fun CutoutPlacement.toPath(): Path {
     val path = frame.outlineOf(shape).toPath()
     path.transform(matrix)
-    if (visible != bounds) path.op(Outline.Rectangle(visible).toPath(), Path.Op.INTERSECT)
+    if (clipCorners != null) path.op(clipCorners.toPolygon(), Path.Op.INTERSECT)
 
     return path
+}
+
+private fun List<Offset>.toPolygon(): Path = Path().also { polygon ->
+    first().let { (x, y) -> polygon.moveTo(x, y) }
+    for ((x, y) in drop(1)) polygon.lineTo(x, y)
+    polygon.close()
 }
 
 private fun Outline.toPath(): Path = when (this) {
