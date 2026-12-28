@@ -24,7 +24,7 @@ nothing to blur there and draw the fallback color.
 
 ```kotlin
 dependencies {
-    implementation("com.timkrest:underlay:0.9.0")
+    implementation("com.timkrest:underlay:0.10.0")
 }
 ```
 
@@ -135,17 +135,17 @@ Box(Modifier.blurredUnderlay(16.dp, tint, fallback, onLuminanceChange = { lumina
 ```
 
 `onLuminanceChange` gets the relative luminance of what the underlay draws, from 0, black, to 1,
-white, on the scale of `Color.luminance()`. Black text has more contrast than white above 0.18. It is
-an estimate, one number for the whole underlay: the average color of the host under its bounds on the
-screen, with the saturation, the grain and the tint as they are at the end of a gesture. A
+white, on the scale of `Color.luminance()`. Black text has more contrast than white above 0.18. It
+is an estimate, one number for the whole underlay: the average color of the host under its bounds on
+the screen, with the saturation, the grain and the tint as they are at the end of a gesture. A
 `ColorFilter` on the background of a view doesn't count.
 
 It is called once the host has been measured and then on every change, at most twice a second while
 the host or the overlay moves. A `Fallback` reports the luminance of `fallback` with the grain.
 
-Under `SystemBlur` and a live snapshot the host is captured just to be measured, so leave the callback
-out when you don't need it. Under `SystemBlur` nothing is reported where there is no host to capture:
-over a `FLAG_SECURE` window and from a translucent activity.
+Under `SystemBlur` and a live snapshot the host is captured just to be measured, so leave the
+callback out when you don't need it. Under `SystemBlur` nothing is reported where there is no host
+to capture: over a `FLAG_SECURE` window and from a translucent activity.
 
 ## Following a gesture
 
@@ -212,9 +212,9 @@ inwards, as through the rim of a glass:
 - `blurRadius`, 2 dp, is the blur of the host there, in place of the underlay's own.
 
 `width` and `refraction` stop at half the shorter side of the underlay. A length that is negative or
-not finite throws. The edge follows the `shape`: a rectangle or a
-rounded one, whose corners may differ but have to be round. Any other shape gets no edge, and without
-a `shape` it runs along the bounds of the composable.
+not finite throws. The edge follows the `shape`: a rectangle or a rounded one, whose corners may
+differ but have to be round. Any other shape gets no edge, and without a `shape` it runs along the
+bounds of the composable.
 
 The edge needs a `RuntimeShader`, so it is drawn on API 33+ and not on a software canvas. The system
 blur can't refract, so where the edge is drawn the underlay uses `Snapshot` or `Fallback`; where it
