@@ -24,8 +24,8 @@ public final class com/timkrest/underlay/UnderlayEdge {
 }
 
 public final class com/timkrest/underlay/UnderlayKt {
-	public static final fun blurredUnderlay-OlmlAuQ (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FFLcom/timkrest/underlay/UnderlayEdge;Lkotlin/jvm/functions/Function0;Lcom/timkrest/underlay/UnderlayCutout;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
-	public static synthetic fun blurredUnderlay-OlmlAuQ$default (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FFLcom/timkrest/underlay/UnderlayEdge;Lkotlin/jvm/functions/Function0;Lcom/timkrest/underlay/UnderlayCutout;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
+	public static final fun blurredUnderlay-L2yR4OU (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FFLcom/timkrest/underlay/UnderlayEdge;Lkotlin/jvm/functions/Function0;Lcom/timkrest/underlay/UnderlayCutout;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/Modifier;
+	public static synthetic fun blurredUnderlay-L2yR4OU$default (Landroidx/compose/ui/Modifier;FJJZLcom/timkrest/underlay/UnderlayState;Landroidx/compose/ui/graphics/Shape;FFLcom/timkrest/underlay/UnderlayEdge;Lkotlin/jvm/functions/Function0;Lcom/timkrest/underlay/UnderlayCutout;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 }
 
 public final class com/timkrest/underlay/UnderlaySource : java/lang/Enum {
@@ -56,6 +56,7 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun getFallback ()I
 	public final fun getLiveSnapshot ()Z
 	public final fun getNoise ()F
+	public final fun getOnLuminanceChange ()Lcom/timkrest/underlay/ViewUnderlay$OnLuminanceChangeListener;
 	public final fun getOverlayWindow ()Landroid/view/Window;
 	public final fun getProgress ()F
 	public final fun getSaturation ()F
@@ -73,10 +74,15 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun setFallback (I)V
 	public final fun setLiveSnapshot (Z)V
 	public final fun setNoise (F)V
+	public final fun setOnLuminanceChange (Lcom/timkrest/underlay/ViewUnderlay$OnLuminanceChangeListener;)V
 	public final fun setOverlayWindow (Landroid/view/Window;)V
 	public final fun setProgress (F)V
 	public final fun setSaturation (F)V
 	public final fun setTint (I)V
+}
+
+public abstract interface class com/timkrest/underlay/ViewUnderlay$OnLuminanceChangeListener {
+	public abstract fun onLuminanceChange (F)V
 }
 
 public abstract interface class com/timkrest/underlay/ViewUnderlay$OnSourceChangeListener {

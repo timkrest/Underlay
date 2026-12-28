@@ -78,6 +78,14 @@ sample inwards along its normal by `refraction * bend²`, where `bend` falls fro
 and in the coordinates of the overlay, so the edge turns and scales with it while the host stays put.
 A live host is recorded once for both passes.
 
+The luminance is measured on pixels of the host before the blur, which hardly moves their average. A
+captured snapshot is measured as it is; under the system blur and over a live host, where there is no
+copy, the host is captured for the measurement and the copy is dropped. The average of the area under
+the overlay is taken off the main thread, then the saturation, the grain and the tint are applied to
+that one color, so a new tint needs no new measurement. A measurement starts at once and holds the
+next one back for half a second; whatever asks for one in between, a host draw or a move of the
+overlay, ends in a single measurement after that.
+
 A live snapshot on API 31+ is not a copy. The overlay records the host's decor view at a quarter of
 its size into a `RenderNode`, which keeps references to the host's own render nodes, and draws it
 through a second node that carries the `RenderEffect` blur and covers only the overlay's area plus

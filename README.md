@@ -70,6 +70,8 @@ with `FLAG_BLUR_BEHIND` on API 31+, with a blurred snapshot everywhere else. Com
 - The backdrop can take a [shape, a grain and more or less color](#shape-grain-and-saturation) and
   [refract along its edge](#refraction-along-the-edge), and [one element](#keeping-an-element-sharp)
   can stay sharp.
+- The underlay can tell [how bright the backdrop is](#text-over-the-backdrop), to pick a text color
+  over it.
 - "Reduce blur effects" and `FLAG_SECURE` are respected.
 
 ## Sources
@@ -121,6 +123,26 @@ ready, and also when a recapture fails, as long as it fits the host.
 views itself on the GPU, one frame behind and without a capture. Below API 31, and over a host with
 a visible `SurfaceView`, `TextureView` or `WebView`, it captures and blurs every host frame instead,
 and runs a couple of frames behind.
+
+## Text over the backdrop
+
+```kotlin
+var luminance by remember { mutableFloatStateOf(0f) }
+
+Box(Modifier.blurredUnderlay(16.dp, tint, fallback, onLuminanceChange = { luminance = it })) {
+    Text("Title", color = if (luminance > 0.18f) Color.Black else Color.White)
+}
+```
+
+`onLuminanceChange` gets the relative luminance of what the underlay draws, from 0, black, to 1,
+white, on the scale of `Color.luminance()`. Black text has more contrast than white above 0.18. It is
+one number for the whole underlay: the average color of the host under its bounds, with the grain and
+the tint over it as they are at the end of a gesture.
+
+It is called once the host has been measured and then on every change, at most twice a second while
+the host or the overlay moves. A `Fallback` reports the luminance of `fallback`. Under `SystemBlur`
+and a live snapshot the host is captured just to be measured, so leave the callback out when you
+don't need it. A `FLAG_SECURE` host under `SystemBlur` can't be captured and reports nothing.
 
 ## Following a gesture
 
@@ -243,6 +265,7 @@ The call returns a `ViewUnderlay`:
 - `cornerRadius`, in pixels, stands in for `shape`. For `SystemBlur` under it a View `Dialog` also
   needs `overlayWindow = dialog.window`; a window that doesn't hold the view is ignored. A
   `PopupWindow` with a `cornerRadius` always uses `Snapshot`.
+- `onLuminanceChange` takes a listener for [the luminance of the backdrop](#text-over-the-backdrop).
 - `setEdge(width, refraction, blurRadius)`, in pixels, refracts the host along the edge,
   `removeEdge()` ends it.
 - `setCutout(target, cornerRadius)` cuts out a view of the host, `setCutout(null)` ends it.

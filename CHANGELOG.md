@@ -14,6 +14,8 @@ version.
 - `edge` on `Modifier.blurredUnderlay` and `setEdge` on `ViewUnderlay`: the host refracts along the
   edge of the underlay, as through the rim of a glass. API 33+; there an underlay with an edge uses
   `Snapshot`.
+- `onLuminanceChange` on `Modifier.blurredUnderlay` and `ViewUnderlay`: tells how bright the backdrop
+  is under its tint, whatever the source, to pick a text color that reads over it.
 
 ### Changed
 

@@ -88,6 +88,8 @@ internal class HostSnapshot(
         isCaptureWanted = false
     }
 
+    suspend fun pixels(): ImageBitmap? = unblurred ?: (captureHost() as? CaptureResult.Captured)?.image
+
     private fun conceal() {
         val wasMissing = picture == Picture.Missing
         discard()

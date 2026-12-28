@@ -12,3 +12,5 @@ public enum class UnderlaySource {
 
     Fallback,
 }
+
+internal val UnderlaySource.showsHost: Boolean get() = this == UnderlaySource.SystemBlur || this == UnderlaySource.Snapshot

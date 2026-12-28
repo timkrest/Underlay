@@ -59,7 +59,7 @@ internal class UnderlayPainter {
 
     private fun Canvas.drawArea(bounds: Rect, clip: UnderlayClip, paint: Paint) {
         when (clip) {
-            UnderlayClip.Bounds -> drawRect(bounds, paint)
+            is UnderlayClip.Bounds -> drawRect(bounds, paint)
             is UnderlayClip.Outlined -> drawPath(clip.path, paint)
         }
     }

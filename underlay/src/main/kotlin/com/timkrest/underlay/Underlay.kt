@@ -23,6 +23,7 @@ public fun Modifier.blurredUnderlay(
     edge: UnderlayEdge? = null,
     progress: (() -> Float)? = null,
     cutout: UnderlayCutout? = null,
+    onLuminanceChange: ((Float) -> Unit)? = null,
     onSourceChange: ((UnderlaySource) -> Unit)? = null,
 ): Modifier = this then
     UnderlayElement(
@@ -37,6 +38,7 @@ public fun Modifier.blurredUnderlay(
         edge = edge,
         progress = progress,
         cutout = cutout,
+        onLuminanceChange = onLuminanceChange,
         onSourceChange = onSourceChange,
     )
 
@@ -52,8 +54,11 @@ internal data class UnderlayElement(
     val edge: UnderlayEdge?,
     val progress: (() -> Float)?,
     val cutout: UnderlayCutout?,
+    val onLuminanceChange: ((Float) -> Unit)?,
     val onSourceChange: ((UnderlaySource) -> Unit)?,
 ) : ModifierNodeElement<UnderlayNode>() {
+
+    val isMeasured: Boolean get() = onLuminanceChange != null
 
     val refreshes: Int get() = state?.refreshes ?: 0
 

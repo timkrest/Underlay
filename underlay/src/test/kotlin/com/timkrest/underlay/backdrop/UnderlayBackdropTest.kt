@@ -35,6 +35,7 @@ class UnderlayBackdropTest {
     private var changes = 0
     private val reportedSources = mutableListOf<UnderlaySource>()
     private var liveHostDraws = 0
+    private var hostDraws = 0
     private var onReport: () -> Unit = {}
 
     @Test
@@ -168,6 +169,7 @@ class UnderlayBackdropTest {
             hostEvents = null,
             onChange = {},
             onLiveHostDrawn = {},
+            onHostDrawn = {},
         )
 
         backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = true, BlurArea.BehindWindow)
@@ -185,6 +187,7 @@ class UnderlayBackdropTest {
             hostEvents = null,
             onChange = {},
             onLiveHostDrawn = {},
+            onHostDrawn = {},
         )
         backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false, BlurArea.BehindWindow)
 
@@ -195,7 +198,15 @@ class UnderlayBackdropTest {
 
     @Test
     fun `before API 31 the host is captured at once`() = runTest(UnconfinedTestDispatcher()) {
-        val backdrop = UnderlayBackdrop(systemBlur = null, snapshot(), liveHost = null, events.factory, onChange = {}, onLiveHostDrawn = {})
+        val backdrop = UnderlayBackdrop(
+            systemBlur = null,
+            snapshot(),
+            liveHost = null,
+            events.factory,
+            onChange = {},
+            onLiveHostDrawn = {},
+            onHostDrawn = {},
+        )
 
         backdrop.start(BlurRadius.ofPx(RADIUS_PX), isLive = false, BlurArea.BehindWindow)
         host.landNext()
@@ -599,13 +610,48 @@ class UnderlayBackdropTest {
 
     private fun UnderlayBackdrop.start(isLive: Boolean = false) = start(BlurRadius.ofPx(RADIUS_PX), isLive, BlurArea.BehindWindow)
 
-    private fun withBackdrop(isSystemBlurOn: Boolean = false, test: UnderlayBackdrop.() -> Unit) =
+    @Test
+    fun `a measured underlay follows the host under the system blur`() = withBackdrop(isSystemBlurOn = true) {
+        start()
+        assertFalse(events.isFollowingDraws)
+
+        setMeasured(true)
+        events.draw()
+
+        assertEquals(1, hostDraws)
+        assertTrue(host.requests.isEmpty(), "a host draw under the system blur took a snapshot")
+
+        setMeasured(false)
+        assertFalse(events.isFollowingDraws)
+    }
+
+    @Test
+    fun `a measured still snapshot leaves the host draws alone`() = withBackdrop {
+        start()
+        host.landNext()
+
+        setMeasured(true)
+
+        assertFalse(events.isFollowingDraws)
+    }
+
+    @Test
+    fun `the pixels of a snapshot are the ones it was blurred from`() = withBackdrop {
+        start()
+        assertNull(hostPixels(), "there was nothing to measure before the capture")
+        val capture = host.landNext()
+
+        assertSame(capture, hostPixels())
+        assertEquals(1, host.requests.size, "the host was captured again to be measured")
+    }
+
+    private fun withBackdrop(isSystemBlurOn: Boolean = false, test: suspend UnderlayBackdrop.() -> Unit) =
         withBackdrop(isSystemBlurOn, liveHost = null, test)
 
-    private fun withLiveHost(isSystemBlurOn: Boolean = false, test: UnderlayBackdrop.() -> Unit) =
+    private fun withLiveHost(isSystemBlurOn: Boolean = false, test: suspend UnderlayBackdrop.() -> Unit) =
         withBackdrop(isSystemBlurOn, liveHost, test)
 
-    private fun withBackdrop(isSystemBlurOn: Boolean, liveHost: FakeLiveHost?, test: UnderlayBackdrop.() -> Unit) =
+    private fun withBackdrop(isSystemBlurOn: Boolean, liveHost: FakeLiveHost?, test: suspend UnderlayBackdrop.() -> Unit) =
         runTest(UnconfinedTestDispatcher()) {
             systemBlur.isEnabled = isSystemBlurOn
             lateinit var backdrop: UnderlayBackdrop
@@ -620,6 +666,7 @@ class UnderlayBackdropTest {
                     onReport()
                 },
                 onLiveHostDrawn = { liveHostDraws++ },
+                onHostDrawn = { hostDraws++ },
             )
             backdrop.test()
         }

@@ -50,6 +50,10 @@ public class ViewUnderlay internal constructor(
         public fun onSourceChange(source: UnderlaySource)
     }
 
+    public fun interface OnLuminanceChangeListener {
+        public fun onLuminanceChange(luminance: Float)
+    }
+
     private sealed interface Attachment {
 
         data object Detached : Attachment
@@ -139,6 +143,12 @@ public class ViewUnderlay internal constructor(
             rebind()
         }
 
+    public var onLuminanceChange: OnLuminanceChangeListener? = null
+        set(value) {
+            field = value
+            controller?.setMeasured(value != null)
+        }
+
     public val source: UnderlaySource? get() = controller?.source
 
     init {
@@ -192,12 +202,15 @@ public class ViewUnderlay internal constructor(
             shapeClip = { drawable.clipFor(IntSize(view.width, view.height), cutout = null) },
             cutout = { drawable.cutout },
             edge = { drawable.edge },
+            look = { drawable.look },
             onSourceChange = { source -> onSourceChange?.onSourceChange(source) },
+            onLuminanceChange = { luminance -> onLuminanceChange?.onLuminanceChange(luminance) },
             onRedraw = drawable::invalidateSelf,
         )
         attachment = Attachment.Bound(scope, controller)
         view.viewTreeObserver.addOnPreDrawListener(beforeDraw)
         controller.start(BlurRadius.ofPx(blurRadius), liveSnapshot, drawable.look.progress)
+        controller.setMeasured(onLuminanceChange != null)
     }
 
     private fun rebind() {

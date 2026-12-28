@@ -77,6 +77,7 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
         if (previous.blurRadius != element.blurRadius) controller?.setRadius(blurRadiusInPx())
         if (previous.liveSnapshot != element.liveSnapshot) controller?.setLive(element.liveSnapshot)
+        controller?.setMeasured(element.isMeasured)
         if (previous.state !== element.state) {
             previous.state?.withdraw(this)
             controller?.source?.let { source -> element.state?.report(this, source) }
@@ -110,11 +111,14 @@ internal class UnderlayNode(private var element: UnderlayElement) :
             shapeClip = { clipFor(requireLayoutCoordinates().size, cutout = null) },
             cutout = { element.cutout },
             edge = { element.edge?.lookIn(requireDensity()) },
+            look = { element.lookAt(progress) },
             onSourceChange = ::onSourceReported,
+            onLuminanceChange = ::onLuminanceReported,
             onRedraw = ::redraw,
         )
         this.controller = controller
         controller.start(blurRadiusInPx(), element.liveSnapshot, progress)
+        controller.setMeasured(element.isMeasured)
     }
 
     private fun unbind() {
@@ -146,6 +150,10 @@ internal class UnderlayNode(private var element: UnderlayElement) :
 
         element.state?.report(this, source)
         element.onSourceChange?.invoke(source)
+    }
+
+    private fun onLuminanceReported(luminance: Float) {
+        if (isAttached) element.onLuminanceChange?.invoke(luminance)
     }
 
     private fun redraw() {

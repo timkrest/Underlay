@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.underlay.backdrop
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.timkrest.underlay.UnderlaySource
+import com.timkrest.underlay.showsHost
 import com.timkrest.underlay.snapshot.HostImage
 import com.timkrest.underlay.snapshot.HostSnapshotFactory
 import com.timkrest.underlay.snapshot.LiveHost
@@ -14,6 +16,7 @@ internal class UnderlayBackdrop(
     hostEvents: HostWindowEventsFactory?,
     private val onChange: () -> Unit,
     private val onLiveHostDrawn: () -> Unit,
+    private val onHostDrawn: () -> Unit,
 ) {
 
     private enum class Stage(val isOnHost: Boolean, val drawsHostLive: Boolean) {
@@ -28,11 +31,12 @@ internal class UnderlayBackdrop(
     private var stage = Stage.Idle
     private var area: BlurArea = BlurArea.BehindWindow
     private var isLive = false
+    private var isMeasured = false
     private var radius = BlurRadius.None
 
     private val systemBlur = systemBlur?.invoke(::climbLadder)
     private val snapshot = snapshot?.invoke(::onSnapshotChange)
-    private val hostEvents = hostEvents?.invoke(::startOver, ::onHostDrawn)
+    private val hostEvents = hostEvents?.invoke(::startOver, ::followHost)
 
     val image: HostImage? get() = if (stage.drawsHostLive) liveHost else snapshot?.image
 
@@ -68,6 +72,13 @@ internal class UnderlayBackdrop(
         recheckLiveHost()
         if (isLive) catchUpWithHost()
     }
+
+    fun setMeasured(isMeasured: Boolean) {
+        this.isMeasured = isMeasured
+        followHostDraws()
+    }
+
+    suspend fun hostPixels(): ImageBitmap? = if (source.showsHost) snapshot?.pixels() else null
 
     fun setRadius(radius: BlurRadius) {
         useRadius(radius)
@@ -140,7 +151,7 @@ internal class UnderlayBackdrop(
         }
     }
 
-    private fun onHostDrawn() {
+    private fun followHost() {
         if (stage == Stage.Live) {
             liveHost?.markStale()
             liveHost?.recordIfMissing()
@@ -148,6 +159,7 @@ internal class UnderlayBackdrop(
         } else {
             catchUpWithHost()
         }
+        onHostDrawn()
     }
 
     private fun catchUpWithHost() {
@@ -201,6 +213,7 @@ internal class UnderlayBackdrop(
     }
 
     private fun followHostDraws() {
-        hostEvents?.followDraws(isLive && stage.isOnHost)
+        val isMeasuredUnderSystemBlur = isMeasured && stage == Stage.SystemBlur
+        hostEvents?.followDraws((isLive && stage.isOnHost) || isMeasuredUnderSystemBlur)
     }
 }

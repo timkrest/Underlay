@@ -23,13 +23,15 @@ import androidx.compose.ui.graphics.Path as ComposePath
 
 internal sealed interface UnderlayClip {
 
+    val size: IntSize
+
     val corners: CornerRadii?
 
-    data object Bounds : UnderlayClip {
-        override val corners = CornerRadii.Square
+    data class Bounds(override val size: IntSize) : UnderlayClip {
+        override val corners: CornerRadii get() = CornerRadii.Square
     }
 
-    class Outlined(val path: Path, val size: IntSize, override val corners: CornerRadii?) : UnderlayClip
+    class Outlined(val path: Path, override val size: IntSize, override val corners: CornerRadii?) : UnderlayClip
 }
 
 internal class UnderlayClipCache {
@@ -43,7 +45,7 @@ internal class UnderlayClipCache {
     )
 
     private var inputs: Inputs? = null
-    private var clip: UnderlayClip = UnderlayClip.Bounds
+    private var clip: UnderlayClip = UnderlayClip.Bounds(IntSize.Zero)
     private var hasReadState = false
 
     fun clipFor(
@@ -53,7 +55,7 @@ internal class UnderlayClipCache {
         layoutDirection: LayoutDirection,
         cutout: CutoutPlacement?,
     ): UnderlayClip {
-        if (shape == null && cutout == null) return UnderlayClip.Bounds
+        if (shape == null && cutout == null) return UnderlayClip.Bounds(size)
 
         val inputs = Inputs(shape ?: RectangleShape, size, density, layoutDirection, cutout)
         if (inputs == this.inputs && !hasReadState) return clip

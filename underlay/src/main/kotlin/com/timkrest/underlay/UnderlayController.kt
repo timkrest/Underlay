@@ -22,6 +22,7 @@ import com.timkrest.underlay.backdrop.UnderlayBackdrop
 import com.timkrest.underlay.blur.bestSnapshotBlurFor
 import com.timkrest.underlay.edge.EdgeLook
 import com.timkrest.underlay.edge.edgeLensOrNull
+import com.timkrest.underlay.luminance.LuminanceMeter
 import com.timkrest.underlay.snapshot.GpuHostImage
 import com.timkrest.underlay.snapshot.HostColors
 import com.timkrest.underlay.snapshot.HostImage
@@ -52,7 +53,9 @@ internal class UnderlayController(
     private val shapeClip: () -> UnderlayClip,
     private val cutout: () -> UnderlayCutout?,
     private val edge: () -> EdgeLook?,
+    private val look: () -> UnderlayLook,
     private val onSourceChange: (UnderlaySource) -> Unit,
+    private val onLuminanceChange: (Float) -> Unit,
     private val onRedraw: () -> Unit,
 ) {
 
@@ -73,6 +76,7 @@ internal class UnderlayController(
         },
         onChange = ::onBackdropChange,
         onLiveHostDrawn = liveRedraw::request,
+        onHostDrawn = { luminance?.measure() },
     )
     private val edgeLens = edgeLensOrNull()
     private val observedTree = view.viewTreeObserver
@@ -80,6 +84,7 @@ internal class UnderlayController(
         onBeforeDraw()
         true
     }
+    private var luminance: LuminanceMeter? = null
     private var redrawnMatrix: Matrix? = null
     private var redrawnCutout: CutoutPlacement? = null
     private var radius = BlurRadius.None
@@ -104,6 +109,7 @@ internal class UnderlayController(
         liveRedraw.cancel()
         cutoutCheckAfterLayoutInDraw.cancel()
         fader.stop()
+        luminance?.cancel()
         source = null
     }
 
@@ -146,7 +152,30 @@ internal class UnderlayController(
 
     fun setLive(isLive: Boolean) = backdrop.setLive(isLive)
 
+    fun setMeasured(isMeasured: Boolean) {
+        if (isMeasured == (luminance != null)) return
+
+        luminance?.cancel()
+        luminance = if (isMeasured) luminanceMeter() else null
+        backdrop.setMeasured(isMeasured)
+        luminance?.catchUp()
+    }
+
     fun recapture() = backdrop.recapture()
+
+    private fun luminanceMeter() = LuminanceMeter(
+        scope = onMain,
+        source = { source },
+        look = look,
+        areaInHost = ::areaInHost,
+        hostPixels = backdrop::hostPixels,
+        onChange = onLuminanceChange,
+    )
+
+    private fun areaInHost(): Rect? {
+        val size = shapeClip().size
+        return matrixToHost()?.mappedOut(Rect(0, 0, size.width, size.height))
+    }
 
     private fun Canvas.drawEdge(size: IntSize, clip: UnderlayClip, alpha: Int, drawHost: Canvas.(sigma: Float) -> Unit) {
         val look = edge() ?: return
@@ -171,6 +200,7 @@ internal class UnderlayController(
         recheckHost()
         if (source == UnderlaySource.Snapshot) redrawIfMoved()
         redrawIfCutoutMoved()
+        luminance?.catchUp()
     }
 
     private fun redrawIfMoved() {
@@ -199,7 +229,7 @@ internal class UnderlayController(
         if (cutout() != null || drawsEdgeOver(clip)) return BlurArea.SnapshotOnly
 
         return when (clip) {
-            UnderlayClip.Bounds -> BlurArea.BehindWindow
+            is UnderlayClip.Bounds -> BlurArea.BehindWindow
             is UnderlayClip.Outlined -> blurAreaUnder(clip)
         }
     }
@@ -218,6 +248,7 @@ internal class UnderlayController(
 
         report(backdrop.source)
         if (!wasShowingSnapshot && source == UnderlaySource.Snapshot) fader.fadeIn(view.context.animatorDurationScale())
+        luminance?.measure()
         onRedraw()
     }
 
