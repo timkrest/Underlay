@@ -19,7 +19,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.core.view.WindowCompat
+import com.timkrest.underlay.UnderlayEdge
 import com.timkrest.underlay.UnderlaySource
+import com.timkrest.underlay.ViewUnderlay
 
 @Composable
 internal fun ViewDialogOverlay(
@@ -27,6 +29,7 @@ internal fun ViewDialogOverlay(
     liveSnapshot: Boolean,
     grain: Boolean,
     vivid: Boolean,
+    edge: Boolean,
     source: UnderlaySource?,
     onSourceChange: (UnderlaySource?) -> Unit,
     onBlurRadiusChange: (Dp) -> Unit,
@@ -58,6 +61,7 @@ internal fun ViewDialogOverlay(
         card.underlay.liveSnapshot = liveSnapshot
         card.underlay.noise = grainNoise(grain)
         card.underlay.saturation = vividSaturation(vivid)
+        card.underlay.showEdge(context, isShown = edge)
         card.source = source
     }
 
@@ -68,6 +72,17 @@ internal fun ViewDialogOverlay(
             dialog.dismiss()
         }
     }
+}
+
+private fun ViewUnderlay.showEdge(context: Context, isShown: Boolean) {
+    if (!isShown) return removeEdge()
+
+    val edge = UnderlayEdge()
+    setEdge(
+        width = context.toPx(edge.width).toFloat(),
+        refraction = context.toPx(edge.refraction).toFloat(),
+        blurRadius = context.toPx(edge.blurRadius).toFloat(),
+    )
 }
 
 private fun fullScreenDialog(context: Context, content: View, onDismiss: () -> Unit) =

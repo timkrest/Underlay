@@ -59,6 +59,7 @@ internal fun OverlayHost(
     liveSnapshot: Boolean,
     grain: Boolean,
     vivid: Boolean,
+    edge: Boolean,
     spotlight: UnderlayCutout,
     onSourceChange: (UnderlaySource?) -> Unit,
     onShuffle: () -> Unit,
@@ -75,6 +76,7 @@ internal fun OverlayHost(
         liveSnapshot = liveSnapshot,
         grain = grain,
         vivid = vivid,
+        edge = edge && shape != null,
         state = underlayState,
         shape = shape,
         progress = progress,
@@ -116,7 +118,7 @@ internal fun OverlayHost(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(underlay())
+                    .then(underlay(shape = shape.takeIf { edge }))
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding(),
                 shape = shape,
@@ -129,6 +131,7 @@ internal fun OverlayHost(
             liveSnapshot = liveSnapshot,
             grain = grain,
             vivid = vivid,
+            edge = edge,
             source = source,
             onSourceChange = onSourceChange,
             onBlurRadiusChange = onBlurRadiusChange,
@@ -246,6 +249,7 @@ private fun OverlayHostPreview() {
             liveSnapshot = false,
             grain = false,
             vivid = false,
+            edge = false,
             spotlight = rememberUnderlayCutout(),
             onSourceChange = { },
             onShuffle = { },

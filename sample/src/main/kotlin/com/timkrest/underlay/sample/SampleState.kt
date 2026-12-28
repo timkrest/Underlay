@@ -16,6 +16,7 @@ internal data class SampleState(
     val grain: Boolean = false,
     val page: SamplePage = SamplePage.Feed,
     val vivid: Boolean = false,
+    val edge: Boolean = false,
     val backdropShift: Int = 0,
     val overlaySource: UnderlaySource? = null,
 ) {
@@ -35,6 +36,7 @@ internal data class SampleState(
                     state.grain,
                     state.page.ordinal,
                     state.vivid,
+                    state.edge,
                 )
             },
             restore = { saved ->
@@ -46,6 +48,7 @@ internal data class SampleState(
                     grain = saved[4] as Boolean,
                     page = SamplePage.entries[saved[5] as Int],
                     vivid = saved[6] as Boolean,
+                    edge = saved[7] as Boolean,
                 )
             },
         )

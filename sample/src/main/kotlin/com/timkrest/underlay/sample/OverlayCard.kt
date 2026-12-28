@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.timkrest.underlay.UnderlayCutout
+import com.timkrest.underlay.UnderlayEdge
 import com.timkrest.underlay.UnderlaySource
 import com.timkrest.underlay.UnderlayState
 import com.timkrest.underlay.blurredUnderlay
@@ -53,6 +54,7 @@ internal fun Modifier.sampleUnderlay(
     liveSnapshot: Boolean,
     grain: Boolean = false,
     vivid: Boolean = false,
+    edge: Boolean = false,
     state: UnderlayState? = null,
     shape: Shape? = null,
     progress: (() -> Float)? = null,
@@ -67,6 +69,7 @@ internal fun Modifier.sampleUnderlay(
     shape = shape,
     noise = grainNoise(grain),
     saturation = vividSaturation(vivid),
+    edge = if (edge) UnderlayEdge() else null,
     progress = progress,
     cutout = cutout,
     onSourceChange = onSourceChange,

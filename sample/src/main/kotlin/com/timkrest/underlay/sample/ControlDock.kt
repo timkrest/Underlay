@@ -61,12 +61,14 @@ internal fun ControlDock(
     grain: Boolean,
     page: SamplePage,
     vivid: Boolean,
+    edge: Boolean,
     deviceInfo: String,
     onBlurRadiusChange: (Dp) -> Unit,
     onLiveSnapshotChange: (Boolean) -> Unit,
     onGrainChange: (Boolean) -> Unit,
     onPageChange: (SamplePage) -> Unit,
     onVividChange: (Boolean) -> Unit,
+    onEdgeChange: (Boolean) -> Unit,
     onOpen: (OverlayKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -96,8 +98,10 @@ internal fun ControlDock(
             PageRow(
                 page = page,
                 vivid = vivid,
+                edge = edge,
                 onPageChange = onPageChange,
                 onVividChange = onVividChange,
+                onEdgeChange = onEdgeChange,
             )
         }
     }
@@ -208,14 +212,17 @@ private fun BlurRow(
 private fun PageRow(
     page: SamplePage,
     vivid: Boolean,
+    edge: Boolean,
     onPageChange: (SamplePage) -> Unit,
     onVividChange: (Boolean) -> Unit,
+    onEdgeChange: (Boolean) -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
         for (candidate in SamplePage.entries) {
             ToggleChip(label = candidate.label, selected = candidate == page, onSelectedChange = { onPageChange(candidate) })
         }
         ToggleChip(label = "Vivid", selected = vivid, onSelectedChange = onVividChange)
+        ToggleChip(label = "Edge", selected = edge, onSelectedChange = onEdgeChange)
     }
 }
 
@@ -248,12 +255,14 @@ private fun ControlDockPreview() {
             grain = false,
             page = SamplePage.Feed,
             vivid = false,
+            edge = false,
             deviceInfo = "API 34 · cross-window blur on",
             onBlurRadiusChange = { },
             onLiveSnapshotChange = { },
             onGrainChange = { },
             onPageChange = { },
             onVividChange = { },
+            onEdgeChange = { },
             onOpen = { },
         )
     }
@@ -272,12 +281,14 @@ private fun ControlRailPreview() {
             grain = true,
             page = SamplePage.Photo,
             vivid = true,
+            edge = true,
             deviceInfo = "API 30 · cross-window blur off",
             onBlurRadiusChange = { },
             onLiveSnapshotChange = { },
             onGrainChange = { },
             onPageChange = { },
             onVividChange = { },
+            onEdgeChange = { },
             onOpen = { },
         )
     }

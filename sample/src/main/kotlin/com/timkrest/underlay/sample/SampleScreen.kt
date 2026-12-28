@@ -75,12 +75,14 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
                     grain = state.grain,
                     page = state.page,
                     vivid = state.vivid,
+                    edge = state.edge,
                     deviceInfo = deviceInfo(crossWindowBlur),
                     onBlurRadiusChange = onBlurRadiusChange,
                     onLiveSnapshotChange = { live -> state = state.copy(liveSnapshot = live) },
                     onGrainChange = { grain -> state = state.copy(grain = grain) },
                     onPageChange = { page -> state = state.copy(page = page) },
                     onVividChange = { vivid -> state = state.copy(vivid = vivid) },
+                    onEdgeChange = { edge -> state = state.copy(edge = edge) },
                     onOpen = { kind ->
                         state = state.copy(openKind = kind)
                         if (kind == OverlayKind.TranslucentActivity) translucentLauncher.launch(state.blurRadius)
@@ -101,6 +103,7 @@ internal fun SampleScreen(modifier: Modifier = Modifier) {
                 liveSnapshot = state.liveSnapshot,
                 grain = state.grain,
                 vivid = state.vivid,
+                edge = state.edge,
                 spotlight = spotlight,
                 onSourceChange = { source -> state = state.copy(overlaySource = source) },
                 onShuffle = { state = state.copy(backdropShift = state.backdropShift + 1) },
