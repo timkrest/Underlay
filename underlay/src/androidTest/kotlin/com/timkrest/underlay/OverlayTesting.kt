@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -75,6 +76,17 @@ internal fun ComposeTestRule.awaitOrFail(failure: () -> String, condition: () ->
         waitUntil(TIMEOUT_MILLIS, condition)
     } catch (neverLanded: ComposeTimeoutException) {
         throw AssertionError("${failure()} within ${TIMEOUT_MILLIS}ms", neverLanded)
+    }
+}
+
+internal fun ComposeTestRule.awaitLast(reported: List<UnderlaySource>, source: UnderlaySource) =
+    awaitOrFail({ "never reached $source, reported $reported" }) { reported.lastOrNull() == source }
+
+internal fun ComposeTestRule.awaitColor(expected: Color, place: String, state: () -> String = { "" }, point: () -> Offset?) {
+    var shown: Color? = null
+    awaitOrFail({ "expected $expected at $place, it shows $shown ${state()}" }) {
+        shown = point()?.let { screenshot().colorAt(it) }
+        shown?.matches(expected) == true
     }
 }
 

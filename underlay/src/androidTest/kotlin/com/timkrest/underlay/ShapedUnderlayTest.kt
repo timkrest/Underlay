@@ -203,9 +203,7 @@ class ShapedUnderlayTest {
         onSourceChange = { reported += it },
     )
 
-    private fun awaitSource(source: UnderlaySource) {
-        compose.awaitOrFail({ "never reached $source, reported $reported" }) { reported.lastOrNull() == source }
-    }
+    private fun awaitSource(source: UnderlaySource) = compose.awaitLast(reported, source)
 
     private fun Window.hasBlurBehind(): Boolean = attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0
 

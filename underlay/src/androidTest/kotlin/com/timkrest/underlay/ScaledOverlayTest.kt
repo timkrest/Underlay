@@ -207,11 +207,7 @@ class ScaledOverlayTest {
 
     private fun assertShows(name: String, fromTheCenter: Offset, expected: Color) {
         val center = compose.runOnUiThread { compose.activity.findViewById<View>(android.R.id.content).centerOnScreen() }
-        var shown: Color? = null
-        compose.awaitOrFail({ "expected $expected at $name, scale $scale, rotation $rotation, it shows $shown, reported $reported" }) {
-            shown = screenshot().colorAt(center + fromTheCenter)
-            shown?.matches(expected) == true
-        }
+        compose.awaitColor(expected, name, { "scale $scale, rotation $rotation, reported $reported" }) { center + fromTheCenter }
     }
 
     private companion object {

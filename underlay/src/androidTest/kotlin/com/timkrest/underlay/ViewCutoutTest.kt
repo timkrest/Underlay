@@ -266,17 +266,9 @@ class ViewCutoutTest {
 
     private fun View.topLeft(): Offset = centerOnScreen() - Offset(width / 2f, height / 2f)
 
-    private fun awaitSource(source: UnderlaySource) {
-        compose.awaitOrFail({ "no $source, reported $reported" }) { reported.lastOrNull() == source }
-    }
+    private fun awaitSource(source: UnderlaySource) = compose.awaitLast(reported, source)
 
-    private fun assertShows(name: String, point: Offset, expected: Color) {
-        var shown: Color? = null
-        compose.awaitOrFail({ "expected $expected at $name, the screen shows $shown at $point" }) {
-            shown = screenshot().colorAt(point)
-            shown?.matches(expected) == true
-        }
-    }
+    private fun assertShows(name: String, point: Offset, expected: Color) = compose.awaitColor(expected, name) { point }
 
     private companion object {
         val HOST = Color.Red

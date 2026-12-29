@@ -155,17 +155,9 @@ class GestureProgressTest {
     @RequiresApi(Build.VERSION_CODES.S)
     private fun windowBlurRadius(): Int = compose.runOnUiThread { checkNotNull(window).attributes.blurBehindRadius }
 
-    private fun awaitSource(source: UnderlaySource) {
-        compose.awaitOrFail({ "no $source, reported $reported" }) { reported.lastOrNull() == source }
-    }
+    private fun awaitSource(source: UnderlaySource) = compose.awaitLast(reported, source)
 
-    private fun assertShows(expected: Color) {
-        var shown: Color? = null
-        compose.awaitOrFail({ "expected $expected, the screen shows $shown" }) {
-            shown = centerOnScreen?.let { screenshot().colorAt(it) }
-            shown?.matches(expected) == true
-        }
-    }
+    private fun assertShows(expected: Color) = compose.awaitColor(expected, "the center") { centerOnScreen }
 
     private fun settle() {
         compose.waitForIdle()

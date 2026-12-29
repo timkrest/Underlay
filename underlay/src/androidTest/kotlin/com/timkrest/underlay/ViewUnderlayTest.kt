@@ -500,9 +500,7 @@ class ViewUnderlayTest {
 
     private fun whileInTheBackground(action: () -> Unit) = compose.whileInTheBackground(action)
 
-    private fun awaitSource(source: UnderlaySource) {
-        compose.awaitOrFail({ "no $source, reported $reported" }) { reported.lastOrNull() == source }
-    }
+    private fun awaitSource(source: UnderlaySource) = compose.awaitLast(reported, source)
 
     private fun awaitBackdropOf(host: Color, content: View) {
         var shown: Color? = null

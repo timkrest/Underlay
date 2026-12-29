@@ -61,7 +61,7 @@ class EdgedUnderlayTest {
     private var childShift by mutableFloatStateOf(Float.NaN)
     private var compositing by mutableStateOf(CompositingStrategy.Auto)
     private val reported = CopyOnWriteArrayList<UnderlaySource>()
-    private var center = Offset.Unspecified
+    private var center: Offset? = null
     private lateinit var content: View
     private var dismiss: () -> Unit = {}
 
@@ -309,13 +309,8 @@ class EdgedUnderlayTest {
         return turn.map(this)
     }
 
-    private fun assertShows(name: String, fromTheCenter: Offset, expected: Color) {
-        var shown: Color? = null
-        compose.awaitOrFail({ "expected $expected at $name, it shows $shown, reported $reported" }) {
-            shown = center.takeIf { it != Offset.Unspecified }?.let { screenshot().colorAt(it + fromTheCenter.turned(rotation) * scale) }
-            shown?.matches(expected) == true
-        }
-    }
+    private fun assertShows(name: String, fromTheCenter: Offset, expected: Color) =
+        compose.awaitColor(expected, name, { "reported $reported" }) { center?.plus(fromTheCenter.turned(rotation) * scale) }
 
     private companion object {
         val BAND = Color.Red

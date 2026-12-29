@@ -398,17 +398,11 @@ class ComposeCutoutTest {
 
     private fun Rect.beside(): Offset = Offset(center.x, top - height)
 
-    private fun awaitSource(source: UnderlaySource) {
-        compose.awaitOrFail({ "no $source, reported $reported" }) { reported.lastOrNull() == source }
-    }
+    private fun awaitSource(source: UnderlaySource) = compose.awaitLast(reported, source)
 
     private fun assertShows(place: Pair<String, () -> Offset>, expected: Color) {
         val (name, point) = place
-        var shown: Color? = null
-        compose.awaitOrFail({ "expected $expected at $name, the screen shows $shown at ${point()}" }) {
-            shown = screenshot().colorAt(point())
-            shown?.matches(expected) == true
-        }
+        compose.awaitColor(expected, name, point = point)
     }
 
     private fun settle() {
