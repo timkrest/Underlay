@@ -18,7 +18,6 @@ import androidx.core.graphics.Insets
 import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
 import com.timkrest.underlay.edge.edgeLookOrNull
-import com.timkrest.underlay.snapshot.requireSaturation
 import com.timkrest.underlay.window.matrixToScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -144,13 +143,13 @@ public class ViewUnderlay internal constructor(
     public var noise: Float
         get() = look.noise
         set(value) {
-            look = look.copy(noise = requireNoise(value))
+            look = look.copy(noise = requireFraction("noise", value))
         }
 
     public var saturation: Float
         get() = look.saturation
         set(value) {
-            look = look.copy(saturation = requireSaturation(value))
+            look = look.copy(saturation = requireNotNegative("saturation", value))
         }
 
     public var progress: Float
@@ -191,9 +190,9 @@ public class ViewUnderlay internal constructor(
 
     public fun setEdge(@Px width: Float, @Px refraction: Float, @Px blurRadius: Float) {
         val edge = edgeLookOrNull(
-            widthPx = requireEdgeLength("width", width),
-            refractionPx = requireEdgeLength("refraction", refraction),
-            blurRadiusPx = requireEdgeLength("blurRadius", blurRadius),
+            widthPx = requireNotNegative("width", width),
+            refractionPx = requireNotNegative("refraction", refraction),
+            blurRadiusPx = requireNotNegative("blurRadius", blurRadius),
         )
         look = look.copy(edge = edge)
     }
@@ -245,11 +244,7 @@ public class ViewUnderlay internal constructor(
     }
 }
 
-private fun roundedRectangle(cornerRadius: Float): RoundedRectangle {
-    require(cornerRadius.isFinite() && cornerRadius >= 0f) { "cornerRadius must be finite and not negative, got $cornerRadius" }
-
-    return RoundedRectangle(cornerRadius)
-}
+private fun roundedRectangle(cornerRadius: Float) = RoundedRectangle(requireNotNegative("cornerRadius", cornerRadius))
 
 private fun View.replaceBackgroundKeepingPadding(replacement: Drawable?) {
     val padding = paddingInsets()

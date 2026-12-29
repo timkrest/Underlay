@@ -17,9 +17,9 @@ public class UnderlayEdge(
 ) {
 
     init {
-        requireEdgeLength("width", width.value)
-        requireEdgeLength("refraction", refraction.value)
-        requireEdgeLength("blurRadius", blurRadius.value)
+        requireNotNegative("width", width.value)
+        requireNotNegative("refraction", refraction.value)
+        requireNotNegative("blurRadius", blurRadius.value)
     }
 
     internal fun lookIn(density: Density): EdgeLook? = with(density) {
@@ -32,9 +32,4 @@ public class UnderlayEdge(
     override fun hashCode(): Int = 31 * (31 * width.hashCode() + refraction.hashCode()) + blurRadius.hashCode()
 
     override fun toString(): String = "UnderlayEdge(width=$width, refraction=$refraction, blurRadius=$blurRadius)"
-}
-
-internal fun requireEdgeLength(name: String, length: Float): Float {
-    require(length.isFinite() && length >= 0f) { "$name must be finite and not negative, got $length" }
-    return length
 }

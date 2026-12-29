@@ -18,8 +18,3 @@ internal data class HostColors(val saturation: Float = UNCHANGED_SATURATION, val
         return ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(saturation) })
     }
 }
-
-internal fun requireSaturation(saturation: Float): Float {
-    require(saturation.isFinite() && saturation >= 0f) { "saturation must be finite and not negative, got $saturation" }
-    return saturation
-}

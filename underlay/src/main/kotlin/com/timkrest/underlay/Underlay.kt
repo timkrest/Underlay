@@ -10,7 +10,6 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import com.timkrest.underlay.snapshot.requireSaturation
 
 public fun Modifier.blurredUnderlay(
     blurRadius: Dp,
@@ -34,8 +33,8 @@ public fun Modifier.blurredUnderlay(
             tint = tint,
             fallback = fallback,
             shape = shape,
-            noise = requireNoise(noise),
-            saturation = requireSaturation(saturation),
+            noise = requireFraction("noise", noise),
+            saturation = requireNotNegative("saturation", saturation),
             edge = edge,
             cutout = cutout,
         ),

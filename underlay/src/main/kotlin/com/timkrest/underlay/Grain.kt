@@ -12,12 +12,6 @@ import kotlin.random.Random
 
 private const val GRAIN_TILE_PX = 64
 private const val GRAIN_SEED = 0x6A1F
-private val NOISE_RANGE = 0f..1f
-
-internal fun requireNoise(noise: Float): Float {
-    require(noise in NOISE_RANGE) { "noise must be within $NOISE_RANGE, got $noise" }
-    return noise
-}
 
 internal object Grain {
 
