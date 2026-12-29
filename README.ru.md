@@ -24,7 +24,7 @@
 
 ```kotlin
 dependencies {
-    implementation("com.timkrest:underlay:0.10.1")
+    implementation("com.timkrest:underlay:0.11.0")
 }
 ```
 

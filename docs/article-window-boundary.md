@@ -181,7 +181,7 @@ A solid color only appears if the capture fails outright.
 I put all of the above into a library.
 
 ```kotlin
-implementation("com.timkrest:underlay:0.10.1")
+implementation("com.timkrest:underlay:0.11.0")
 ```
 
 ```kotlin
