@@ -7,6 +7,8 @@ import android.graphics.Rect
 
 internal interface HostImage {
 
+    fun prepareFor(canvas: Canvas): Boolean = true
+
     fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int)
 }
 

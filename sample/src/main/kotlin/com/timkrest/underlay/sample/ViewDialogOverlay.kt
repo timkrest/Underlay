@@ -128,4 +128,7 @@ private fun ViewUnderlay.show(settings: UnderlaySettings, density: Density) = wi
 
     val edge = settings.edge
     if (edge == null) removeEdge() else setEdge(edge.width.toPx(), edge.refraction.toPx(), edge.blurRadius.toPx(), edge.dispersion)
+
+    val border = settings.border
+    if (border == null) removeBorder() else setBorder(border.width.toPx(), border.brightening)
 }

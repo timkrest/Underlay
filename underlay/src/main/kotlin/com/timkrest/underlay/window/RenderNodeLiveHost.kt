@@ -51,12 +51,15 @@ private class RenderNodeLiveHost(
         hostFrame++
     }
 
-    override fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) {
-        if (!canvas.isHardwareAccelerated) return
+    override fun prepareFor(canvas: Canvas): Boolean {
+        if (!canvas.isHardwareAccelerated) return false
 
         catchUpWithHost()
-        drawBlurred(canvas, area, blurredHost, HostEffect(sigma, colors), alpha)
+        return hostContent.hasDisplayList()
     }
+
+    override fun draw(canvas: Canvas, area: Rect, colors: HostColors, alpha: Int) =
+        drawBlurred(canvas, area, blurredHost, HostEffect(sigma, colors), alpha)
 
     override fun drawForTheEdge(canvas: Canvas, area: Rect, effect: HostEffect) =
         drawBlurred(canvas, area, edgeOfHost, effect, OPAQUE)
@@ -78,7 +81,7 @@ private class RenderNodeLiveHost(
         val toWindow = decorView.matrixToScreen().fromScreenTo(decorView)
         val fromWindow = toWindow.inverseOrNull() ?: return
         val region = regionUnder(fromWindow.mappedOut(area), effect.sigma)
-        if (!hostContent.hasDisplayList() || region.isEmpty) return
+        if (region.isEmpty) return
 
         canvas.withMatrix(toWindow) {
             node.draw(this, hostFrame, region, effect, alpha) { drawRenderNode(hostContent) }

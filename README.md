@@ -67,9 +67,9 @@ with `FLAG_BLUR_BEHIND` on API 31+, with a blurred snapshot everywhere else. Com
   nothing in it marked.
 - The backdrop can [follow the screen behind](#state-and-refresh) as it scrolls or animates.
 - The blur can [follow a gesture](#following-a-gesture), such as predictive back.
-- The backdrop can take a [shape, a grain and more or less color](#shape-grain-and-saturation) and
-  [refract along its edge](#refraction-along-the-edge), and [one element](#keeping-an-element-sharp)
-  can stay sharp.
+- The backdrop can take a [shape, a grain and more or less color](#shape-grain-and-saturation),
+  [refract along its edge](#refraction-along-the-edge) and get a [light border](#a-light-border), and
+  [one element](#keeping-an-element-sharp) can stay sharp.
 - The underlay can tell [how bright the backdrop is](#text-over-the-backdrop), to pick a text color
   over it.
 - "Reduce blur effects" and `FLAG_SECURE` are respected.
@@ -223,6 +223,29 @@ The edge needs a `RuntimeShader`, so it is drawn on API 33+ and not on a softwar
 blur can't refract, so where the edge is drawn the underlay uses `Snapshot` or `Fallback`; where it
 isn't, `edge` changes nothing.
 
+## A light border
+
+```kotlin
+val glass = RoundedCornerShape(28.dp)
+val border = UnderlayBorder(width = 1.5.dp, brightening = 0.4f)
+
+Modifier.clip(glass).blurredUnderlay(16.dp, tint, fallback, shape = glass, border = border)
+```
+
+A `border` brightens the underlay along the inside of its outline, on top of the tint. `width` is how
+far in it reaches, `brightening` goes from 0, no border, to 1. A length that is negative or not
+finite throws, and so does a `brightening` outside 0 to 1.
+
+Over a `Snapshot` and over an opaque `fallback` the border is a color dodge: it divides the colors
+under it by `1 - brightening`, so light ones flare up and black stays black. Under `SystemBlur` and
+in `Pending` the underlay has no picture to dodge, and the border is white with `brightening` as its
+opacity. While the picture is translucent, as a `Snapshot` that fades in or either of the two at the
+weak end of a gesture, the border is a mix of both.
+
+The border follows any `shape`, and without one the bounds of the composable. A cutout has no border
+in it or around it. The border doesn't change the source and doesn't count in `onLuminanceChange`. It
+is drawn on API 29+.
+
 ## Keeping an element sharp
 
 ```kotlin
@@ -274,6 +297,8 @@ The call returns a `ViewUnderlay`:
 - `onLuminanceChange` takes a listener for [the luminance of the backdrop](#text-over-the-backdrop).
 - `setEdge(width, refraction, blurRadius, dispersion)`, with the lengths in pixels, refracts the host
   along the edge, `removeEdge()` ends it.
+- `setBorder(width, brightening)`, with the width in pixels, draws a light border, `removeBorder()`
+  ends it.
 - `setCutout(target, cornerRadius)` cuts out a view of the host, `setCutout(null)` ends it.
 - `remove()` restores the old background. Setting another background takes the underlay off too.
 
@@ -289,7 +314,7 @@ The call returns a `ViewUnderlay`:
 - An overlay inside the activity window always draws `fallback`. Use an in-window blur library
   there.
 - A `SurfaceView` in the host leaves a hole in the snapshot: its pixels are on a surface of their
-  own.
+  own. A `border` across the hole, or past the edge of the host window, is a gray line.
 - A `FLAG_SECURE` host is captured only into a secure overlay window. Otherwise the overlay draws
   `fallback` until the flag is cleared. Compose `Dialog` and `Popup` inherit the flag by default.
 
@@ -307,9 +332,9 @@ A new `UnderlaySource` may appear in any release, so a `when` over it needs an `
 ```
 
 The sample opens one overlay per window kind over a feed, a page of text or a photo. The card in the
-overlay shows the active source and the luminance, and switches `liveSnapshot`, `noise`, `saturation`
-and `edge`; a switch that changes nothing under the active source is disabled. The photo is by the
-National Cancer Institute, in the public domain.
+overlay shows the active source and the luminance, and switches `liveSnapshot`, `noise`,
+`saturation`, `edge` and `border`; a switch that changes nothing under the active source is
+disabled. The photo is by the National Cancer Institute, in the public domain.
 
 ## Documentation
 

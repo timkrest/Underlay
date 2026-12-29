@@ -35,7 +35,12 @@ internal sealed interface UnderlayClip {
         override val corners: CornerRadii get() = CornerRadii.Square
     }
 
-    class Outlined(val path: Path, override val size: IntSize, override val corners: CornerRadii?) : UnderlayClip
+    class Outlined(val path: Path, override val size: IntSize, private val outline: Outline) : UnderlayClip {
+
+        override val corners: CornerRadii? = outline.cornerRadiiOver(size.toSize())
+
+        val contour: Path by lazy(LazyThreadSafetyMode.NONE) { outline.toContour() }
+    }
 }
 
 internal class UnderlayClipCache {
@@ -62,7 +67,7 @@ internal class UnderlayClipCache {
         val path = outline.toPath()
         if (cutout != null) path.op(cutout.toPath(), Path.Op.DIFFERENCE)
 
-        return UnderlayClip.Outlined(path, frame.size, outline.cornerRadiiOver(frame.size.toSize()))
+        return UnderlayClip.Outlined(path, frame.size, outline)
     }
 }
 
@@ -84,6 +89,14 @@ private fun List<Offset>.toPolygon(): Path = Path().also { polygon ->
     first().let { (x, y) -> polygon.moveTo(x, y) }
     for ((x, y) in drop(1)) polygon.lineTo(x, y)
     polygon.close()
+}
+
+private fun Outline.toContour(): Path {
+    val path = toPath()
+    if (this !is Outline.Generic) return path
+
+    val aroundTheFill = Path()
+    return if (aroundTheFill.op(path, path, Path.Op.UNION)) aroundTheFill else path
 }
 
 private fun Outline.toPath(): Path = when (this) {

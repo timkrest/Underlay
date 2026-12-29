@@ -100,13 +100,17 @@ internal class UnderlayController(
         source = null
     }
 
-    fun drawSnapshot(canvas: Canvas, clip: UnderlayClip, colors: HostColors, alpha: Int) {
+    fun prepareSnapshot(canvas: Canvas, alpha: Int): Int {
+        val imageAlpha = (fader.alpha * progress.snapshotOpacity(radius) * alpha).roundToInt()
+        return if (imageAlpha > 0 && image?.prepareFor(canvas) == true) imageAlpha else 0
+    }
+
+    fun drawSnapshot(canvas: Canvas, clip: UnderlayClip, colors: HostColors, imageAlpha: Int) {
         val image = image ?: return
         val toHost = geometry.matrixToHost() ?: return
 
         redrawnMatrix = toHost
         val fromHost = toHost.inverseOrNull() ?: return
-        val imageAlpha = (fader.alpha * progress.snapshotOpacity(radius) * alpha).roundToInt()
         if (imageAlpha == 0) return
 
         val areaInHost = toHost.mappedOut(clip.bounds)

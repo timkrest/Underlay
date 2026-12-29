@@ -11,10 +11,13 @@ version.
 
 - `dispersion` on `UnderlayEdge` and `ViewUnderlay.setEdge`: red, green and blue refract by different
   amounts, so the edge gets a colored fringe where light meets dark.
+- `border` on `Modifier.blurredUnderlay` and `setBorder` on `ViewUnderlay`: a light border along the
+  outline of the underlay. API 29+.
 
 ### Changed
 
-- The constructor of `UnderlayEdge` takes `dispersion`: rebuild against this version.
+- `Modifier.blurredUnderlay` takes `border` after `edge`, and the constructor of `UnderlayEdge` takes
+  `dispersion`: rebuild against this version, and name the arguments that follow `edge`.
 
 ## [0.10.1] - 2026-12-28
 

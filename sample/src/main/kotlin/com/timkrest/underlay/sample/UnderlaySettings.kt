@@ -12,7 +12,7 @@ import java.io.Serializable
 internal val MAX_BLUR_RADIUS: Dp = 48.dp
 private val DEFAULT_BLUR_RADIUS: Dp = 24.dp
 
-internal enum class LookToggle { Live, Grain, Vivid, Edge }
+internal enum class LookToggle { Live, Grain, Vivid, Edge, Border }
 
 @Immutable
 internal data class UnderlaySettings(
@@ -30,4 +30,5 @@ internal fun LookToggle.affects(kind: OverlayKind, source: UnderlaySource?): Boo
     LookToggle.Grain -> true
     LookToggle.Live, LookToggle.Vivid -> source == UnderlaySource.Snapshot
     LookToggle.Edge -> kind.takesEdge && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    LookToggle.Border -> kind.takesBorder && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 }

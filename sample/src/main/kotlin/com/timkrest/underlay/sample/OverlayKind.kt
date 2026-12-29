@@ -11,6 +11,7 @@ internal sealed interface OverlayKind : Serializable {
     val explanation: String
     val hasHostWindow: Boolean
     val takesEdge: Boolean
+    val takesBorder: Boolean
 
     data object TranslucentActivity : OverlayKind {
         override val label = "Activity"
@@ -18,6 +19,7 @@ internal sealed interface OverlayKind : Serializable {
             "The system blur needs none; without it the card is the fallback color."
         override val hasHostWindow = false
         override val takesEdge = false
+        override val takesBorder = false
     }
 
     companion object {
@@ -38,6 +40,7 @@ internal enum class HostedKind(
     override val explanation: String,
     override val hasHostWindow: Boolean = true,
     override val takesEdge: Boolean = false,
+    override val takesBorder: Boolean = takesEdge,
 ) : OverlayKind {
 
     DialogWindow(
@@ -54,7 +57,7 @@ internal enum class HostedKind(
     BottomSheet(
         label = "Sheet",
         explanation = "A Material 3 ModalBottomSheet. Its window spans the screen, and so does the system blur. " +
-            "With Edge on, a snapshot fills just the sheet.",
+            "Edge and Border follow the shape of the sheet, and a snapshot fills just that shape.",
         takesEdge = true,
     ),
 
@@ -73,5 +76,6 @@ internal enum class HostedKind(
         label = "Inline",
         explanation = "An overlay in the activity's own window would blur itself, so it gets the fallback color.",
         hasHostWindow = false,
+        takesBorder = true,
     ),
 }

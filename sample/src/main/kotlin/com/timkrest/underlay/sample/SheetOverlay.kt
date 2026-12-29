@@ -75,7 +75,7 @@ internal fun SheetOverlay(state: SampleState, underlay: UnderlayState, onIntent:
                     settings = state.settings,
                     glass = glass,
                     state = underlay,
-                    shape = shape.takeIf { LookToggle.Edge in state.settings },
+                    shape = shape.takeIf { LookToggle.Edge in state.settings || LookToggle.Border in state.settings },
                     onLuminanceChange = { luminance = it },
                 ),
             shape = shape,

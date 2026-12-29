@@ -88,6 +88,21 @@ stays put. A live host is recorded once for both passes. With a `dispersion` the
 samples, the one for red moved by `1 - dispersion` of the way and the one for blue by
 `1 + dispersion`, and keeps one channel of each. Without it there is a single sample.
 
+A `border` is a stroke along the outline of the `shape`, twice as wide as asked for, with the outer
+half clipped off. Its paint is gray in `BlendMode.COLOR_DODGE`, which needs opaque pixels under it:
+over translucent ones the gray itself is added, hides what shows through and looks like a dark line.
+So the dodge is only drawn over an opaque picture. Under the system blur and before the first
+snapshot there is none, and the stroke is white with `brightening` as its opacity, which can't darken
+anything. A picture that is translucent itself, while the first snapshot fades in, at the weak end of
+a gesture or with an alpha on the background of a view, takes two steps: first the tint with the
+white border, then a layer with the alpha of the picture, which holds the opaque picture, the tint
+and the dodged border. Away from the border that adds up to the same colors as a translucent picture
+under the tint, except that a refracting edge fades with the picture as a whole, and the border turns
+from one kind into the other without a jump.
+
+The contour of a shape other than a rectangle, plain or rounded, is taken around what the shape
+fills, so parts that overlap, like a bubble and its tail, have no stroke between them.
+
 The luminance is measured on pixels of the host before the blur, which hardly moves their average. A
 captured snapshot is measured as it is; under the system blur and over a live host, where there is
 no copy, the host is captured for the measurement and the copy is dropped. The average under the

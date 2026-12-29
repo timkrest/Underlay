@@ -21,6 +21,7 @@ public fun Modifier.blurredUnderlay(
     noise: Float = 0f,
     saturation: Float = 1f,
     edge: UnderlayEdge? = null,
+    border: UnderlayBorder? = null,
     progress: (() -> Float)? = null,
     cutout: UnderlayCutout? = null,
     onLuminanceChange: ((Float) -> Unit)? = null,
@@ -36,6 +37,7 @@ public fun Modifier.blurredUnderlay(
             noise = requireFraction("noise", noise),
             saturation = requireNotNegative("saturation", saturation),
             edge = edge,
+            border = border,
             cutout = cutout,
         ),
         progress = progress,
@@ -51,6 +53,7 @@ internal data class UnderlayStyle(
     val noise: Float,
     val saturation: Float,
     val edge: UnderlayEdge?,
+    val border: UnderlayBorder?,
     val cutout: UnderlayCutout?,
 ) {
 
@@ -60,6 +63,7 @@ internal data class UnderlayStyle(
         noise = noise,
         saturation = saturation,
         edge = edge?.lookIn(density),
+        border = border?.lookIn(density),
         progress = progress,
     )
 }
@@ -93,6 +97,7 @@ internal data class UnderlayElement(
         properties["noise"] = style.noise
         properties["saturation"] = style.saturation
         properties["edge"] = style.edge
+        properties["border"] = style.border
         properties["progress"] = progress
         properties["cutout"] = style.cutout
     }

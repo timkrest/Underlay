@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -66,11 +67,13 @@ internal fun OverlayCard(
     contentPadding: PaddingValues = CARD_PADDING,
     header: @Composable ColumnScope.() -> Unit = { },
 ) {
+    val isBorderedByUnderlay = LookToggle.Border in state.settings && LookToggle.Border.affects(kind, source)
+
     ReadableGlass(luminance) {
         Column(
             modifier = modifier
                 .clip(shape)
-                .border(1.dp, LocalGlass.current.border, shape)
+                .border(1.dp, if (isBorderedByUnderlay) Color.Transparent else LocalGlass.current.border, shape)
                 .padding(contentPadding),
             verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
         ) {

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.Insets
 import androidx.core.view.doOnPreDraw
 import com.timkrest.underlay.backdrop.BlurRadius
+import com.timkrest.underlay.border.borderLookOrNull
 import com.timkrest.underlay.edge.edgeLookOrNull
 import com.timkrest.underlay.window.matrixToScreen
 import kotlinx.coroutines.CoroutineScope
@@ -201,6 +202,18 @@ public class ViewUnderlay internal constructor(
 
     public fun removeEdge() {
         look = look.copy(edge = null)
+    }
+
+    public fun setBorder(@Px width: Float, brightening: Float) {
+        val border = borderLookOrNull(
+            widthPx = requireNotNegative("width", width),
+            brightening = requireFraction("brightening", brightening),
+        )
+        look = look.copy(border = border)
+    }
+
+    public fun removeBorder() {
+        look = look.copy(border = null)
     }
 
     public fun refresh() {
