@@ -12,12 +12,13 @@ import com.timkrest.underlay.blurredUnderlay
 
 private const val GRAIN_NOISE = 0.06f
 private const val VIVID_SATURATION = 1.8f
+private val DISPERSING_EDGE = UnderlayEdge(dispersion = 0.4f)
 
 internal val UnderlaySettings.noise: Float get() = if (LookToggle.Grain in this) GRAIN_NOISE else 0f
 
 internal val UnderlaySettings.saturation: Float get() = if (LookToggle.Vivid in this) VIVID_SATURATION else 1f
 
-internal val UnderlaySettings.edge: UnderlayEdge? get() = if (LookToggle.Edge in this) UnderlayEdge() else null
+internal val UnderlaySettings.edge: UnderlayEdge? get() = if (LookToggle.Edge in this) DISPERSING_EDGE else null
 
 internal fun Modifier.sampleUnderlay(
     settings: UnderlaySettings,

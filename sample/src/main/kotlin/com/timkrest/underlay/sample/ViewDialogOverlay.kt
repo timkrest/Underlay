@@ -127,5 +127,5 @@ private fun ViewUnderlay.show(settings: UnderlaySettings, density: Density) = wi
     saturation = settings.saturation
 
     val edge = settings.edge
-    if (edge == null) removeEdge() else setEdge(edge.width.toPx(), edge.refraction.toPx(), edge.blurRadius.toPx())
+    if (edge == null) removeEdge() else setEdge(edge.width.toPx(), edge.refraction.toPx(), edge.blurRadius.toPx(), edge.dispersion)
 }

@@ -14,22 +14,30 @@ public class UnderlayEdge(
     public val width: Dp = 14.dp,
     public val refraction: Dp = 10.dp,
     public val blurRadius: Dp = 2.dp,
+    public val dispersion: Float = 0f,
 ) {
 
     init {
         requireNotNegative("width", width.value)
         requireNotNegative("refraction", refraction.value)
         requireNotNegative("blurRadius", blurRadius.value)
+        requireFraction("dispersion", dispersion)
     }
 
     internal fun lookIn(density: Density): EdgeLook? = with(density) {
-        edgeLookOrNull(width.toPx(), refraction.toPx(), blurRadius.toPx())
+        edgeLookOrNull(width.toPx(), refraction.toPx(), blurRadius.toPx(), dispersion)
     }
 
     override fun equals(other: Any?): Boolean =
-        other is UnderlayEdge && width == other.width && refraction == other.refraction && blurRadius == other.blurRadius
+        other is UnderlayEdge &&
+            width == other.width &&
+            refraction == other.refraction &&
+            blurRadius == other.blurRadius &&
+            dispersion == other.dispersion
 
-    override fun hashCode(): Int = 31 * (31 * width.hashCode() + refraction.hashCode()) + blurRadius.hashCode()
+    override fun hashCode(): Int =
+        31 * (31 * (31 * width.hashCode() + refraction.hashCode()) + blurRadius.hashCode()) + dispersion.hashCode()
 
-    override fun toString(): String = "UnderlayEdge(width=$width, refraction=$refraction, blurRadius=$blurRadius)"
+    override fun toString(): String =
+        "UnderlayEdge(width=$width, refraction=$refraction, blurRadius=$blurRadius, dispersion=$dispersion)"
 }

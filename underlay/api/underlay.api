@@ -13,10 +13,11 @@ public final class com/timkrest/underlay/UnderlayCutoutKt {
 
 public final class com/timkrest/underlay/UnderlayEdge {
 	public static final field $stable I
-	public synthetic fun <init> (FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (FFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (FFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (FFFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBlurRadius-D9Ej5fM ()F
+	public final fun getDispersion ()F
 	public final fun getRefraction-D9Ej5fM ()F
 	public final fun getWidth-D9Ej5fM ()F
 	public fun hashCode ()I
@@ -71,6 +72,8 @@ public final class com/timkrest/underlay/ViewUnderlay {
 	public final fun setCutout (Landroid/view/View;F)V
 	public static synthetic fun setCutout$default (Lcom/timkrest/underlay/ViewUnderlay;Landroid/view/View;FILjava/lang/Object;)V
 	public final fun setEdge (FFF)V
+	public final fun setEdge (FFFF)V
+	public static synthetic fun setEdge$default (Lcom/timkrest/underlay/ViewUnderlay;FFFFILjava/lang/Object;)V
 	public final fun setFallback (I)V
 	public final fun setLiveSnapshot (Z)V
 	public final fun setNoise (F)V

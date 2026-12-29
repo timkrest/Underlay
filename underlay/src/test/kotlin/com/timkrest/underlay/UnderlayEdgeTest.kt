@@ -17,9 +17,9 @@ class UnderlayEdgeTest {
 
     @Test
     fun `an edge is measured in the density it is drawn in`() {
-        val look = UnderlayEdge(width = 14.dp, refraction = 10.dp, blurRadius = 2.dp).lookIn(Density(2f))
+        val look = UnderlayEdge(width = 14.dp, refraction = 10.dp, blurRadius = 2.dp, dispersion = 0.5f).lookIn(Density(2f))
 
-        assertEquals(EdgeLook(widthPx = 28f, refractionPx = 20f, blurRadius = BlurRadius.ofPx(4f)), look)
+        assertEquals(EdgeLook(widthPx = 28f, refractionPx = 20f, blurRadius = BlurRadius.ofPx(4f), dispersion = 0.5f), look)
     }
 
     @Test
@@ -37,17 +37,25 @@ class UnderlayEdgeTest {
     }
 
     @Test
-    fun `edges of the same lengths are the same edge`() {
+    fun `a dispersion outside 0 to 1 is rejected`() {
+        listOf(-0.01f, 1.01f, Float.NaN).forEach { dispersion ->
+            assertFailsWith<IllegalArgumentException>("$dispersion was let through") { UnderlayEdge(dispersion = dispersion) }
+        }
+    }
+
+    @Test
+    fun `edges of the same lengths and dispersion are the same edge`() {
         assertEquals(UnderlayEdge(), UnderlayEdge(width = 14.dp))
         assertEquals(UnderlayEdge().hashCode(), UnderlayEdge(width = 14.dp).hashCode())
         assertNotEquals(UnderlayEdge(), UnderlayEdge(refraction = 11.dp))
+        assertNotEquals(UnderlayEdge(), UnderlayEdge(dispersion = 0.1f))
     }
 
     @Test
     fun `the edge bends and blurs more as the gesture goes on`() {
-        val full = EdgeLook(widthPx = 28f, refractionPx = 20f, blurRadius = BlurRadius.ofPx(4f))
+        val full = EdgeLook(widthPx = 28f, refractionPx = 20f, blurRadius = BlurRadius.ofPx(4f), dispersion = 0.5f)
 
-        assertEquals(EdgeLook(28f, 10f, BlurRadius.ofPx(2f)), UnderlayProgress.of(0.5f).edgeOf(full))
+        assertEquals(EdgeLook(28f, 10f, BlurRadius.ofPx(2f), dispersion = 0.5f), UnderlayProgress.of(0.5f).edgeOf(full))
         assertEquals(full, UnderlayProgress.Complete.edgeOf(full))
     }
 }

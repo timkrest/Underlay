@@ -7,6 +7,15 @@ version.
 
 ## [Unreleased]
 
+### Added
+
+- `dispersion` on `UnderlayEdge` and `ViewUnderlay.setEdge`: red, green and blue refract by different
+  amounts, so the edge gets a colored fringe where light meets dark.
+
+### Changed
+
+- The constructor of `UnderlayEdge` takes `dispersion`: rebuild against this version.
+
 ## [0.10.1] - 2026-12-28
 
 ### Fixed

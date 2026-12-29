@@ -10,7 +10,7 @@ uniform shader host;
 uniform float2 size;
 uniform float4 radii;
 uniform float edgeWidth;
-uniform float refraction;
+uniform float3 refraction;
 
 struct Border {
     float depth;
@@ -45,7 +45,15 @@ Border borderNearestTo(float2 position) {
 half4 main(float2 position) {
     Border border = borderNearestTo(position);
     float bend = 1.0 - clamp(border.depth / edgeWidth, 0.0, 1.0);
-    float2 refracted = position - border.outward * refraction * bend * bend;
-    return host.eval(refracted) * smoothstep(0.0, 1.0, bend);
+    if (bend <= 0.0) return half4(0.0);
+
+    float2 inward = -border.outward * bend * bend;
+    half4 refracted = host.eval(position + inward * refraction.g);
+    if (refraction.r < refraction.b) {
+        half4 red = host.eval(position + inward * refraction.r);
+        half4 blue = host.eval(position + inward * refraction.b);
+        refracted = half4(red.r, refracted.g, blue.b, max(refracted.a, max(red.a, blue.a)));
+    }
+    return refracted * smoothstep(0.0, 1.0, bend);
 }
 """

@@ -211,11 +211,13 @@ inwards, as through the rim of a glass:
 - `width`, 14 dp by default, is how far in from the edge the effect reaches, fading out on the way.
 - `refraction`, 10 dp, is how far the host is shifted at the very edge.
 - `blurRadius`, 2 dp, is the blur of the host there, in place of the underlay's own.
+- `dispersion`, 0, is the share of `refraction` by which red is shifted less than green and blue
+  more, up to 1. It leaves a colored fringe where light meets dark.
 
-`width` and `refraction` stop at half the shorter side of the underlay. A length that is negative or
-not finite throws. The edge follows the `shape`: a rectangle or a rounded one, whose corners may
-differ but have to be round. Any other shape gets no edge, and without a `shape` it runs along the
-bounds of the composable.
+`width`, `refraction` and the shift of blue stop at half the shorter side of the underlay. A length
+that is negative or not finite throws, and so does a `dispersion` outside 0 to 1. The edge follows
+the `shape`: a rectangle or a rounded one, whose corners may differ but have to be round. Any other
+shape gets no edge, and without a `shape` it runs along the bounds of the composable.
 
 The edge needs a `RuntimeShader`, so it is drawn on API 33+ and not on a software canvas. The system
 blur can't refract, so where the edge is drawn the underlay uses `Snapshot` or `Fallback`; where it
@@ -270,8 +272,8 @@ The call returns a `ViewUnderlay`:
   needs `overlayWindow = dialog.window`; a window that doesn't hold the view is ignored. A
   `PopupWindow` with a `cornerRadius` always uses `Snapshot`.
 - `onLuminanceChange` takes a listener for [the luminance of the backdrop](#text-over-the-backdrop).
-- `setEdge(width, refraction, blurRadius)`, in pixels, refracts the host along the edge,
-  `removeEdge()` ends it.
+- `setEdge(width, refraction, blurRadius, dispersion)`, with the lengths in pixels, refracts the host
+  along the edge, `removeEdge()` ends it.
 - `setCutout(target, cornerRadius)` cuts out a view of the host, `setCutout(null)` ends it.
 - `remove()` restores the old background. Setting another background takes the underlay off too.
 

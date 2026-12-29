@@ -46,11 +46,14 @@ private class RuntimeShaderLens : EdgeLens {
     private fun refractionAlong(edge: RoundedEdge): RenderEffect {
         val size = edge.size.toSize()
         val radii = edge.corners.fittedInto(size) * TO_SNAPSHOT
-        val furthestPx = size.minDimension / 2
+        val furthest = size.minDimension / 2 * TO_SNAPSHOT
+        val refraction = (edge.look.refractionPx * TO_SNAPSHOT).coerceAtMost(furthest)
+        val redRefraction = refraction * (1 - edge.look.dispersion)
+        val blueRefraction = (refraction * (1 + edge.look.dispersion)).coerceAtMost(furthest)
         shader.setFloatUniform("size", size.width * TO_SNAPSHOT, size.height * TO_SNAPSHOT)
         shader.setFloatUniform("radii", radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft)
-        shader.setFloatUniform("edgeWidth", edge.look.widthPx.coerceAtMost(furthestPx) * TO_SNAPSHOT)
-        shader.setFloatUniform("refraction", edge.look.refractionPx.coerceAtMost(furthestPx) * TO_SNAPSHOT)
+        shader.setFloatUniform("edgeWidth", (edge.look.widthPx * TO_SNAPSHOT).coerceAtMost(furthest))
+        shader.setFloatUniform("refraction", redRefraction, refraction, blueRefraction)
         return RenderEffect.createRuntimeShaderEffect(shader, HOST)
     }
 }

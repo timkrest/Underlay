@@ -188,11 +188,13 @@ public class ViewUnderlay internal constructor(
         drawable.cutout = target?.let { UnderlayCutout(shape).apply { add(ViewCutoutTarget(it)) } }
     }
 
-    public fun setEdge(@Px width: Float, @Px refraction: Float, @Px blurRadius: Float) {
+    @JvmOverloads
+    public fun setEdge(@Px width: Float, @Px refraction: Float, @Px blurRadius: Float, dispersion: Float = 0f) {
         val edge = edgeLookOrNull(
             widthPx = requireNotNegative("width", width),
             refractionPx = requireNotNegative("refraction", refraction),
             blurRadiusPx = requireNotNegative("blurRadius", blurRadius),
+            dispersion = requireFraction("dispersion", dispersion),
         )
         look = look.copy(edge = edge)
     }

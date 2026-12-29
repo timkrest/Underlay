@@ -84,7 +84,9 @@ again along the edge. For each pixel the shader takes the nearest side or corner
 sample inwards along its normal by `refraction * bend²`, where `bend` falls from 1 at the edge to 0
 at `width`, and fades the result out with a smoothstep of `bend`. The pass runs at a quarter of the
 size and in the coordinates of the overlay, so the edge turns and scales with it while the host
-stays put. A live host is recorded once for both passes.
+stays put. A live host is recorded once for both passes. With a `dispersion` the shader takes three
+samples, the one for red moved by `1 - dispersion` of the way and the one for blue by
+`1 + dispersion`, and keeps one channel of each. Without it there is a single sample.
 
 The luminance is measured on pixels of the host before the blur, which hardly moves their average. A
 captured snapshot is measured as it is; under the system blur and over a live host, where there is

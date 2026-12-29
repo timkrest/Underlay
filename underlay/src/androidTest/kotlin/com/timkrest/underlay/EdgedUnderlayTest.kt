@@ -106,8 +106,20 @@ class EdgedUnderlayTest {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    fun theColorsPartAtTheEdgeOnly() {
+        bandWidth = BAND_BETWEEN_RED_AND_GREEN_PX
+        edge = pixelEdge(dispersion = 0.5f)
+        showOverlay(liveSnapshot = false)
+
+        assertShows("the edge", AT_THE_EDGE, RED_OF_THE_BAND_OVER_THE_INSIDE)
+        assertShows("the left of the center", Offset(-BESIDE_THE_CENTER_PX, 0f), INSIDE)
+        assertShows("the right of the center", Offset(BESIDE_THE_CENTER_PX, 0f), BEYOND_THE_CENTER)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun aRefractionStrongerThanTheOverlayIsWideStaysInsideIt() {
-        edge = UnderlayEdge(EDGE_WIDTH_PX.toDp(), (OVERLAY_PX * 4f).toDp(), 0f.toDp())
+        edge = UnderlayEdge(EDGE_WIDTH_PX.toDp(), (OVERLAY_PX * 4f).toDp(), 0f.toDp(), dispersion = 0.5f)
         showOverlay(liveSnapshot = false)
 
         assertShows("the edge", AT_THE_EDGE, INSIDE)
@@ -220,7 +232,8 @@ class EdgedUnderlayTest {
         assertShows("the right of the center", Offset(BESIDE_THE_CENTER_PX, 0f), BEYOND_THE_CENTER)
     }
 
-    private fun pixelEdge() = UnderlayEdge(EDGE_WIDTH_PX.toDp(), REFRACTION_PX.toDp(), 0f.toDp())
+    private fun pixelEdge(dispersion: Float = 0f) =
+        UnderlayEdge(EDGE_WIDTH_PX.toDp(), REFRACTION_PX.toDp(), 0f.toDp(), dispersion)
 
     private fun Float.toDp(): Dp = Dp(this / compose.density.density)
 
@@ -316,10 +329,12 @@ class EdgedUnderlayTest {
         val BAND = Color.Red
         val INSIDE = Color.Blue
         val BEYOND_THE_CENTER = Color.Green
+        val RED_OF_THE_BAND_OVER_THE_INSIDE = Color.Magenta
         val CHILD = Color.White
         val FALLBACK = Color.Yellow
         const val OVERLAY_PX = 240
         const val BAND_PX = 32f
+        const val BAND_BETWEEN_RED_AND_GREEN_PX = 48f
         const val EDGE_WIDTH_PX = 80f
         const val REFRACTION_PX = 64f
         const val BLUR_PX = 4f
