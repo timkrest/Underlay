@@ -62,6 +62,7 @@ class EdgedUnderlayTest {
     private var compositing by mutableStateOf(CompositingStrategy.Auto)
     private val reported = CopyOnWriteArrayList<UnderlaySource>()
     private var center: Offset? = null
+    private var target: Offset? = null
     private lateinit var content: View
     private var dismiss: () -> Unit = {}
 
@@ -157,8 +158,9 @@ class EdgedUnderlayTest {
         val cutout = UnderlayCutout()
         showOverlay(liveSnapshot = false, cutout = cutout)
 
-        assertShows("the band in the cutout", AT_THE_EDGE, BAND)
-        assertShows("the edge above the cutout", AT_THE_EDGE - Offset(0f, CHILD_PX * 2f), INSIDE)
+        val inTheCutout = Offset(JUST_INSIDE_PX, 0f)
+        assertShows("the edge above the cutout", inTheCutout - Offset(0f, CHILD_PX * 2f), INSIDE) { target }
+        assertShows("the band in the cutout", inTheCutout, BAND) { target }
     }
 
     @Test
@@ -293,6 +295,7 @@ class EdgedUnderlayTest {
                 Modifier
                     .offset { IntOffset(-OVERLAY_PX / 2, 0) }
                     .size(CHILD_PX.toFloat().toDp())
+                    .reportCenterOnScreen { target = it }
                     .underlayCutout(cutout),
             )
         }
@@ -322,8 +325,8 @@ class EdgedUnderlayTest {
         return turn.map(this)
     }
 
-    private fun assertShows(name: String, fromTheCenter: Offset, expected: Color) =
-        compose.awaitColor(expected, name, { "reported $reported" }) { center?.plus(fromTheCenter.turned(rotation) * scale) }
+    private fun assertShows(name: String, fromTheCenter: Offset, expected: Color, center: () -> Offset? = { this.center }) =
+        compose.awaitColor(expected, name, { "reported $reported" }) { center()?.plus(fromTheCenter.turned(rotation) * scale) }
 
     private companion object {
         val BAND = Color.Red
